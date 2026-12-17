@@ -10,6 +10,8 @@ const FADE_IN_MS = 1600
 
 interface AuroraCanvasProps {
   className?: string
+  /** Pin to the viewport, as a backdrop for a whole scrolling page. */
+  fixed?: boolean
 }
 
 /**
@@ -17,7 +19,7 @@ interface AuroraCanvasProps {
  * pauses whenever the canvas is off-screen or the tab is hidden, and with
  * reduced motion it draws a single still frame.
  */
-export function AuroraCanvas({ className = '' }: AuroraCanvasProps) {
+export function AuroraCanvas({ className = '', fixed = false }: AuroraCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {
@@ -91,7 +93,7 @@ export function AuroraCanvas({ className = '' }: AuroraCanvasProps) {
   return (
     <div
       aria-hidden
-      className={`pointer-events-none absolute inset-0 aurora-fallback ${className}`}
+      className={`pointer-events-none inset-0 aurora-fallback ${fixed ? 'fixed' : 'absolute'} ${className}`}
     >
       <canvas
         ref={canvasRef}

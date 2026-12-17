@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { startYear, work } from '@/content'
 import { gsap, ScrollTrigger, useGSAP } from '@/shared/lib/gsap'
+import { Accent } from '@/shared/ui/Accent'
 import { ExperienceCard } from '../components/ExperienceCard'
 import { SectionHeading } from '../components/SectionHeading'
 import { MOTION_OK } from '../useRevealAnimations'
@@ -52,14 +53,21 @@ export function Work() {
       className="relative mx-auto grid max-w-6xl gap-12 px-6 py-32 sm:py-44 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]"
     >
       <div className="flex flex-col gap-10 lg:sticky lg:top-32 lg:self-start">
-        <SectionHeading id="work-title" index="02" eyebrow="Work" title="Where I've shipped." />
+        <SectionHeading
+          id="work-title"
+          title={
+            <>
+              Where I&apos;ve <Accent>shipped.</Accent>
+            </>
+          }
+        />
 
         <ol className="relative hidden flex-col gap-1 pl-5 lg:flex">
           <span aria-hidden className="absolute top-0 left-0 h-full w-px bg-line" />
           <span
             aria-hidden
             data-work-progress
-            className="absolute top-0 left-0 h-full w-px origin-top bg-linear-to-b from-pink via-violet to-teal"
+            className="absolute top-0 left-0 h-full w-px origin-top bg-fg/70"
           />
           {roles.map(({ id, organization, period }) => (
             <li key={id}>

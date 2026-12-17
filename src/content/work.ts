@@ -116,6 +116,7 @@ export const work: readonly Experience[] = [
     title: 'Senior Full Stack Software Engineer',
     organization: 'Dimensional Innovations',
     href: 'https://dimin.com/',
+    logo: logos.di,
     period: { start: '2025-03', end: '2026-12' },
     highlights: [
       "Designed and built kiosks, multiplayer games, mobile apps, and AI camera-recognition apps used by thousands daily for clients such as LEGOLAND, Ferrari New York, the Wyoming State Capitol, and Nemours Children's Health.",

@@ -45,9 +45,7 @@ export function ExperienceDetails({ experience, as: Heading = 'h3' }: Experience
           )}
         </a>
         <div className="min-w-0">
-          <p className="font-mono text-xs tracking-wide text-teal uppercase">
-            {formatPeriod(period)}
-          </p>
+          <p className="text-sm text-fg-muted">{formatPeriod(period)}</p>
           <Heading className="mt-1 text-lg leading-snug font-semibold text-balance text-fg">
             {title}
           </Heading>

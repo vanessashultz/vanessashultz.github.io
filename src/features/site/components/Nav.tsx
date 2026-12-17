@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { playIntentProps } from '@/app/views'
 import { profile } from '@/content'
+import { useLiquidLens } from '@/shared/hooks/useLiquidLens'
 import { ScrollTrigger, useGSAP } from '@/shared/lib/gsap'
 import { PlayIcon } from '@/shared/ui/icons'
 
@@ -13,6 +14,7 @@ const LINKS = [
 
 export function Nav({ onPlay }: { onPlay?: () => void }) {
   const [active, setActive] = useState<string>()
+  const lensRef = useLiquidLens<HTMLElement>({ bezel: 16, depth: 40 })
 
   useGSAP(() => {
     for (const { id } of LINKS) {
@@ -28,8 +30,9 @@ export function Nav({ onPlay }: { onPlay?: () => void }) {
 
   return (
     <nav
+      ref={lensRef}
       aria-label="Primary"
-      className="fixed inset-x-0 top-4 z-50 mx-auto flex w-fit items-center gap-1 rounded-full bg-ink/70 p-1.5 shadow-2xl shadow-black/40 glass"
+      className="fixed inset-x-0 top-4 z-50 mx-auto flex w-fit items-center gap-1 rounded-full p-1.5 glass [--glass-blur:8px]"
     >
       <a href="#top" className="px-4 font-display text-lg tracking-wider">
         {profile.shortName}
@@ -40,7 +43,7 @@ export function Nav({ onPlay }: { onPlay?: () => void }) {
             <a
               href={`#${id}`}
               aria-current={active === id ? 'location' : undefined}
-              className="block rounded-full px-4 py-2 text-sm text-fg-muted transition-colors duration-300 hover:text-fg aria-[current]:bg-white/10 aria-[current]:text-fg"
+              className="block rounded-full px-4 py-2 text-sm text-fg-muted transition-colors duration-300 hover:text-fg aria-[current]:bg-white/12 aria-[current]:text-fg aria-[current]:shadow-[inset_0_1px_0_rgb(255_255_255/0.15)]"
             >
               {label}
             </a>

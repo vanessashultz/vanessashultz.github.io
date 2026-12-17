@@ -1,10 +1,28 @@
 import { useRef } from 'react'
 import { education, formatMonth, profile, skills } from '@/content'
 import { gsap, SplitText, useGSAP } from '@/shared/lib/gsap'
+import { Accent } from '@/shared/ui/Accent'
 import { RichText } from '@/shared/ui/RichText'
-import { StoryDetails } from '@/shared/ui/StoryDetails'
+import { GlassCard } from '../components/GlassCard'
+import { StoryCard, type StoryLayout } from '../components/StoryCard'
 import { SectionHeading } from '../components/SectionHeading'
 import { MOTION_OK } from '../useRevealAnimations'
+
+/**
+ * Newest first. A stable sort, not a reverse, so entries earned the same month
+ * keep their listed order (the degree before its minor).
+ */
+const educationNewestFirst = education.toSorted((a, b) => b.earned.localeCompare(a.earned))
+
+/** Each chapter's card composition and its width on the six-column grid. */
+const STORY_CARDS: Record<string, { layout: StoryLayout; span: string }> = {
+  origin: { layout: 'feature', span: 'lg:col-span-4' },
+  play: { layout: 'list', span: 'lg:col-span-3' },
+  craft: { layout: 'quote', span: 'lg:col-span-3' },
+  tinker: { layout: 'feature', span: 'lg:col-span-2' },
+  home: { layout: 'figures', span: 'lg:col-span-4' },
+}
+const DEFAULT_STORY_CARD = { layout: 'feature', span: 'lg:col-span-3' } as const
 
 export function About() {
   const statementRef = useRef<HTMLParagraphElement>(null)
@@ -44,24 +62,25 @@ export function About() {
     >
       <SectionHeading
         id="about-title"
-        index="01"
-        eyebrow="About"
-        title="From speech pathology to software."
+        title={
+          <>
+            Hi, I&apos;m <Accent>{profile.shortName}.</Accent>
+          </>
+        }
       />
-
       <p
         ref={statementRef}
-        className="mt-16 max-w-4xl text-3xl leading-tight font-medium tracking-tight text-balance sm:text-5xl"
+        className="mt-8 max-w-4xl text-3xl leading-tight font-medium tracking-tight text-balance sm:text-5xl"
       >
-        <RichText text={profile.intro} />
+        <RichText text={profile.intro} emphasis="accent" />
       </p>
 
-      <div className="mt-20 grid gap-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="mt-20 grid gap-6 lg:grid-cols-6">
         <figure
           data-reveal
-          className="relative aspect-square self-start overflow-hidden rounded-[2rem] bg-linear-to-br from-violet/40 via-pink/25 to-teal/30 p-px lg:sticky lg:top-28"
+          className="aspect-square w-full max-w-sm rounded-[2.25rem] p-2.5 glass lg:col-span-2 lg:aspect-auto lg:max-w-none"
         >
-          <div className="size-full overflow-hidden rounded-[calc(2rem-1px)] bg-ink-raised">
+          <div className="size-full overflow-hidden rounded-[1.75rem] bg-ink-raised">
             <img
               src="/avatar.svg"
               alt={`Illustrated avatar of ${profile.name}`}
@@ -74,48 +93,45 @@ export function About() {
           </div>
         </figure>
 
-        <div className="flex flex-col gap-6">
-          {profile.story.map((beat) => (
-            <div key={beat.id} data-reveal className="rounded-3xl p-6 surface sm:p-8">
-              <StoryDetails beat={beat} />
-            </div>
-          ))}
+        {profile.story.map((beat) => {
+          const { layout, span } = STORY_CARDS[beat.id] ?? DEFAULT_STORY_CARD
+          return <StoryCard key={beat.id} beat={beat} layout={layout} className={span} />
+        })}
 
-          <section data-reveal className="rounded-3xl p-6 surface sm:p-8">
-            <h3 className="font-mono text-xs tracking-wide text-teal uppercase">Education</h3>
-            <ul className="mt-4 flex flex-col gap-2">
-              {education.toReversed().map(({ id, credential, school, earned }) => (
-                <li key={id} className="rounded-xl border border-line px-4 py-3">
-                  <p className="font-medium text-fg">{credential}</p>
-                  <p className="text-sm text-fg-muted">
-                    {school} · {formatMonth(earned)}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </section>
+        <GlassCard className="lg:col-span-2">
+          <h3 className="text-sm font-medium text-fg">Education</h3>
+          <ul className="mt-3 flex flex-col divide-y divide-line">
+            {educationNewestFirst.map(({ id, credential, school, earned }) => (
+              <li key={id} className="py-3 last:pb-0">
+                <p className="font-medium text-fg">{credential}</p>
+                <p className="text-sm text-fg-muted">
+                  {school} · {formatMonth(earned)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </GlassCard>
 
-          <section data-reveal className="rounded-3xl p-6 surface sm:p-8">
-            <h3 className="font-mono text-xs tracking-wide text-teal uppercase">Toolkit</h3>
-            <dl className="mt-4 flex flex-col gap-4">
-              {skills.map((group) => (
-                <div key={group.id}>
-                  <dt className="text-sm font-medium text-fg">{group.name}</dt>
-                  <dd className="mt-2 flex flex-wrap gap-1.5">
-                    {group.skills.map((skill) => (
-                      <span
-                        key={skill}
-                        className="rounded-full border border-line px-2.5 py-1 text-xs text-fg-muted"
-                      >
-                        {skill}
-                      </span>
-                    ))}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        </div>
+        <GlassCard className="lg:col-span-4">
+          <h3 className="text-sm font-medium text-fg">Toolkit</h3>
+          <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+            {skills.map((group) => (
+              <div key={group.id}>
+                <dt className="text-sm text-fg-subtle">{group.name}</dt>
+                <dd className="mt-2 flex flex-wrap gap-1.5">
+                  {group.skills.map((skill) => (
+                    <span
+                      key={skill}
+                      className="rounded-full bg-white/6 px-2.5 py-1 text-xs text-fg-muted shadow-[inset_0_1px_0_rgb(255_255_255/0.08)]"
+                    >
+                      {skill}
+                    </span>
+                  ))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </GlassCard>
       </div>
     </section>
   )

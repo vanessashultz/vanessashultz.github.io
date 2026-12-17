@@ -1,9 +1,19 @@
-import { Group, Vector3, type Object3D } from 'three'
+import {
+  Group,
+  Mesh,
+  type MeshStandardMaterial,
+  PointLight,
+  Vector3,
+  type Object3D,
+  type Texture,
+} from 'three'
 import { createComet } from './comet'
 
 /** Where the engines sit, in the ship's local space (the nose points down -Z). */
-const ENGINE_OFFSET = new Vector3(0, 0, 0.8)
+const ENGINE_OFFSET = new Vector3(0, -0.09, 0.75)
 const MODEL_SCALE = 0.9
+/** How strongly the hull reflects the environment map. */
+const REFLECTION = 1
 
 /**
  * The player's ship. Until the model kit arrives it's just the engine glow,
@@ -14,6 +24,10 @@ export function createShip() {
   const engine = createComet(0.45)
   const engineWorld = new Vector3()
   let model: Object3D | undefined
+  // The engines light the warp ring and hull around them, and whatever the ship skims over.
+  const engineLight = new PointLight('#ff2e87', 0, 2.5, 1.5)
+  engineLight.position.copy(ENGINE_OFFSET).multiplyScalar(MODEL_SCALE)
+  root.add(engineLight)
 
   return {
     object: root,
@@ -21,9 +35,17 @@ export function createShip() {
     glow: engine.object,
     materials: engine.materials,
 
-    attachModel(object: Object3D) {
+    /** `environment` is a PMREM texture: it gives the hull something to reflect. */
+    attachModel(object: Object3D, environment: Texture) {
       model = object
       model.scale.setScalar(MODEL_SCALE)
+      model.traverse((node) => {
+        if (!(node instanceof Mesh)) return
+        const material = node.material as MeshStandardMaterial
+        material.envMap = environment
+        material.envMapIntensity = REFLECTION
+      })
+      engineLight.intensity = 1.5
       root.add(model)
     },
 
@@ -43,6 +65,7 @@ export function createShip() {
     pulse: engine.pulse,
     fadeOut() {
       engine.fadeOut()
+      engineLight.intensity = 0
       if (model) model.visible = false
     },
     resetTrail: engine.reset,

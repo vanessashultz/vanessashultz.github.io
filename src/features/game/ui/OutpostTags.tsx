@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { useStore } from '@/shared/lib/store'
+import { POINTS } from '../config'
 import { planets } from '../planets'
 import type { GameStore } from '../store'
 import type { AnchorRegistry } from './anchors'
@@ -32,6 +33,7 @@ export function OutpostTags({ store, anchors }: { store: GameStore; anchors: Anc
             >
               {done ? '✓ ' : ''}
               {outpost.label}
+              {!done && <span className="ml-2 text-fg/80">+{POINTS.outpost}</span>}
             </span>
           </div>
         )

@@ -23,20 +23,31 @@ export function DetailsDialog({ store }: { store: GameStore }) {
     <dialog
       ref={dialogRef}
       onClose={() => actions.closeDetails(store)}
-      className="m-auto max-h-[85vh] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-3xl p-6 text-fg glass backdrop:bg-ink/60 backdrop:backdrop-blur-sm sm:p-8"
+      // The native dialog is centered over the viewport; its own box is the
+      // readable panel, while clicks outside that box land on the backdrop.
+      onClick={(event) => {
+        if (event.target === event.currentTarget) actions.closeDetails(store)
+      }}
+      onCancel={(event) => {
+        event.preventDefault()
+        actions.closeDetails(store)
+      }}
+      className="m-auto max-h-[85vh] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-3xl p-0 text-fg glass backdrop:bg-ink/60 backdrop:backdrop-blur-sm"
     >
-      <button
-        type="button"
-        aria-label="Close details"
-        onClick={() => actions.closeDetails(store)}
-        className="float-right -mt-2 -mr-2 grid size-9 place-items-center rounded-full text-fg-muted transition-colors hover:bg-white/10 hover:text-fg"
-      >
-        <CloseIcon />
-      </button>
-      {details?.kind === 'experience' && (
-        <ExperienceDetails experience={details.experience} as="h2" />
-      )}
-      {details?.kind === 'story' && <StoryDetails beat={details.beat} as="h2" />}
+      <div className="p-6 sm:p-8">
+        <button
+          type="button"
+          aria-label="Close details"
+          onClick={() => actions.closeDetails(store)}
+          className="float-right -mt-2 -mr-2 grid size-9 place-items-center rounded-full text-fg-muted transition-colors hover:bg-white/10 hover:text-fg"
+        >
+          <CloseIcon />
+        </button>
+        {details?.kind === 'experience' && (
+          <ExperienceDetails experience={details.experience} as="h2" />
+        )}
+        {details?.kind === 'story' && <StoryDetails beat={details.beat} as="h2" />}
+      </div>
     </dialog>
   )
 }

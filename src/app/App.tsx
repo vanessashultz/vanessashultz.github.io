@@ -46,7 +46,11 @@ export function App() {
 
   return (
     // Keyed by mode so a recovered failure gets a fresh boundary for the next view.
-    <ViewErrorBoundary key={mode} onError={() => mode !== 'site' && openSite()}>
+    // A crash isn't a visit: fall back to the site without marking the voyage as seen.
+    <ViewErrorBoundary
+      key={mode}
+      onError={() => mode !== 'site' && withViewTransition(() => setState({ mode: 'site' }))}
+    >
       <Suspense fallback={<div className="fixed inset-0 aurora-fallback" />}>
         {mode === 'intro' && <IntroScreen onPlay={play} onSkip={() => openSite()} />}
         {mode === 'game' && <GameView onExit={openSite} />}

@@ -9,7 +9,8 @@ import { createAnchorRegistry } from './ui/anchors'
 import { ArrivalTitle } from './ui/ArrivalTitle'
 import { DetailsDialog } from './ui/DetailsDialog'
 import { FinaleOverlay } from './ui/FinaleOverlay'
-import { Hologram } from './ui/Hologram'
+import { OutpostCard } from './ui/OutpostCard'
+import { IgnitionBanner } from './ui/IgnitionBanner'
 import { Hud } from './ui/Hud'
 import { OutpostTags } from './ui/OutpostTags'
 import { TouchBoost } from './ui/TouchBoost'
@@ -47,8 +48,11 @@ function VoyageRun({ onExit, onReplay }: GameViewProps & { onReplay: () => void 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' || event.target instanceof HTMLButtonElement) return
-      const { phase, planetIndex, scanned, detailsId } = store.get()
-      if (detailsId) return
+      // Already used: the Enter that closes a card mustn't also launch.
+      if (event.defaultPrevented) return
+      const { phase, planetIndex, scanned, detailsId, readingId } = store.get()
+      // An open card handles its own Enter.
+      if (detailsId || readingId) return
       if (phase === 'arrival') voyageRef.current?.land()
       const planet = planets[planetIndex]
       if (
@@ -70,8 +74,15 @@ function VoyageRun({ onExit, onReplay }: GameViewProps & { onReplay: () => void 
     <>
       <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full touch-none" />
       <OutpostTags store={store} anchors={anchors} />
+      {/* Catch bursts: drawn by the engine, straight into this layer. */}
+      <div
+        ref={anchors.burstLayerRef}
+        aria-hidden
+        className="pointer-events-none absolute inset-0 z-10 overflow-hidden"
+      />
       <ArrivalTitle store={store} onLand={() => voyageRef.current?.land()} />
-      <Hologram store={store} anchors={anchors} />
+      <OutpostCard store={store} />
+      <IgnitionBanner store={store} />
       <Hud store={store} anchors={anchors} onLaunch={() => voyageRef.current?.launch()} />
       <DetailsDialog store={store} />
       <FinaleOverlay store={store} onExit={onExit} onReplay={onReplay} />

@@ -9,7 +9,8 @@ import { seededRandom } from '../engine/random'
 
 const DEPTH = 420
 const SPREAD = 70
-const TINTS = ['#ff2e88', '#b84dff', '#2fd4d0'] as const
+export const STAR_TINTS = ['#ff2e88', '#b84dff', '#2fd4d0'] as const
+export const STAR_WHITE = '#f4f2fa'
 
 /** An endless background starfield: one buffer, one draw call, wrapped around the camera on the GPU. */
 export function createStarfield(count: number) {
@@ -25,7 +26,11 @@ export function createStarfield(count: number) {
       i * 3,
     )
     const tinted = random() < 0.22
-    writeColor(data.colors, i, tinted ? (TINTS[i % TINTS.length] ?? '#ffffff') : '#f4f2fa')
+    writeColor(
+      data.colors,
+      i,
+      tinted ? (STAR_TINTS[i % STAR_TINTS.length] ?? STAR_WHITE) : STAR_WHITE,
+    )
     data.sizes[i] = 0.6 + random() * random() * 2.6
     data.phases[i] = random() * Math.PI * 2
   }

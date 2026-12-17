@@ -7,6 +7,7 @@ import {
   writeColor,
 } from './pointMaterial'
 import { seededRandom } from '../engine/random'
+import { STAR_WHITE } from './starfield'
 
 const CANVAS_WIDTH = 1024
 const CANVAS_HEIGHT = 200
@@ -14,7 +15,6 @@ const SAMPLE_STEP = 5
 const MAX_STARS = 1400
 /** Width of the formed name in world units; the camera frames it from `createVoyage`. */
 export const NAME_WORLD_WIDTH = 30
-const COLORS = ['#ff2e88', '#b84dff', '#2fd4d0', '#f4f2fa'] as const
 
 /** Rasterises text offscreen and returns the lit pixels as points centred on the origin. */
 function sampleText(text: string, font: string): { x: number; y: number }[] {
@@ -74,14 +74,15 @@ export async function createNameFinale(name: string) {
     const angle = random() * Math.PI * 2
     const radius = 14 + random() * 30
     from.set([Math.cos(angle) * radius, Math.sin(angle) * radius, -random() * 40], i * 3)
-    writeColor(data.colors, i, COLORS[Math.floor(random() * COLORS.length)] ?? '#ffffff')
-    data.sizes[i] = 2 + random() * 1.6
+    writeColor(data.colors, i, STAR_WHITE)
+    // Keep the letters star-like, with a restrained soft halo.
+    data.sizes[i] = 2.6 + random() * 1.8
     data.phases[i] = random() * Math.PI * 2
   })
   data.positions.set(from)
 
   const geometry = createPointGeometry(data)
-  const material = createPointMaterial({ opacity: 0, twinkle: 0.35 })
+  const material = createPointMaterial({ opacity: 0, twinkle: 0.6, glow: 1.2 })
   const points = new Points(geometry, material)
   points.frustumCulled = false
   points.visible = false

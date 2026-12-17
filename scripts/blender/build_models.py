@@ -1,5 +1,7 @@
 """
-Builds every 3D model the voyage uses and exports them as one GLB.
+Builds the voyage's hand-made models (today, the player's ship) as one GLB.
+The outposts come from `scripts/blender/outpost/`; their glyphs are drawn in
+code (`src/features/game/world/glyphs.ts`).
 
 Run from the project root (Blender 4.x):
     /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup \
@@ -7,7 +9,7 @@ Run from the project root (Blender 4.x):
 
 Conventions:
 - Each model is a single joined mesh named after what the game asks for
-  (`Ship`, `Outpost`, `Landmark_truck`, ...).
+  (`Ship`).
 - Models stand on the origin with Blender +Z up, sized to roughly one unit.
   The glTF exporter converts to three.js' +Y up, so Blender +Y becomes -Z:
   the ship's nose points along +Y here and "forward" (-Z) in the game.
@@ -97,11 +99,6 @@ def sphere(material, radius, segments=10, rings=6, **transform):
     return finish(bpy.context.object, material, **transform)
 
 
-def ico(material, radius, subdivisions=1, **transform):
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=subdivisions, radius=radius)
-    return finish(bpy.context.object, material, **transform)
-
-
 def prism(material, outline, depth, plane="XZ", **transform):
     """Extrudes a 2D outline. `plane` says which axes the outline's (u, v) map to;
     the extrusion runs along the remaining axis, centred on zero."""
@@ -130,17 +127,6 @@ def prism(material, outline, depth, plane="XZ", **transform):
     return finish(obj, material, **transform)
 
 
-def rounded_rect(width, height, radius, steps=3):
-    """Outline of a rounded rectangle centred on the origin."""
-    w, h, r = width / 2 - radius, height / 2 - radius, radius
-    points = []
-    for cx, cy, start in ((w, h, 0), (-w, h, 90), (-w, -h, 180), (w, -h, 270)):
-        for s in range(steps + 1):
-            a = math.radians(start + 90 * s / steps)
-            points.append((cx + math.cos(a) * r, cy + math.sin(a) * r))
-    return points
-
-
 def join(name, parts):
     """Joins parts into one mesh, applies transforms and sets flat shading."""
     bpy.ops.object.select_all(action="DESELECT")
@@ -162,14 +148,6 @@ def join(name, parts):
     bm.to_mesh(obj.data)
     bm.free()
     return obj
-
-
-def on_post(parts, height=0.45, material="Metal"):
-    """Mounts a sign-like landmark on a short post with a footing."""
-    return parts + [
-        cylinder(material, 0.05, height, vertices=8, location=(0, 0, height / 2)),
-        cylinder("Dark", 0.22, 0.06, vertices=8, location=(0, 0, 0.03)),
-    ]
 
 
 # --------------------------------------------------------------------------- #
@@ -199,252 +177,10 @@ def build_ship():
 
 
 # --------------------------------------------------------------------------- #
-# The outpost every chapter shares: a hex pad with a holo projector
-# --------------------------------------------------------------------------- #
-
-
-def build_outpost():
-    parts = [
-        cylinder("Dark", 0.95, 0.14, vertices=6, location=(0, 0, 0.07)),
-        cylinder("Teal", 0.98, 0.03, vertices=6, location=(0, 0, 0.11)),
-        cylinder("Metal", 0.78, 0.06, vertices=6, location=(0, 0, 0.16)),
-        cylinder("Metal", 0.16, 0.34, vertices=8, location=(0, 0, 0.35)),
-        cylinder("Light", 0.2, 0.04, vertices=8, location=(0, 0, 0.53)),
-        sphere("Hull", 0.3, location=(-0.5, 0.35, 0.19), scale=(1, 1, 0.7)),
-        cube("Glass", (0.16, 0.04, 0.08), location=(-0.5, 0.07, 0.3)),
-        cylinder("Metal", 0.025, 0.9, vertices=6, location=(0.55, -0.4, 0.6)),
-        sphere("Pink", 0.06, location=(0.55, -0.4, 1.07)),
-        cylinder("Metal", 0.17, 0.05, vertices=8, location=(0.55, -0.4, 0.82), rotation=(35, 0, 0)),
-    ]
-    return join("Outpost", parts)
-
-
-# --------------------------------------------------------------------------- #
-# Landmarks: one recognisable object per chapter
-# --------------------------------------------------------------------------- #
-
-
-def bubble():
-    outline = rounded_rect(1.1, 0.7, 0.2)
-    tail = [(-0.2, -0.3), (-0.42, -0.62), (0.02, -0.3)]
-    parts = [
-        prism("Teal", outline, 0.16, location=(0, 0, 1.0)),
-        prism("Teal", tail, 0.16, location=(0, 0, 1.0)),
-    ]
-    parts += [sphere("Light", 0.07, location=(x, -0.1, 1.0)) for x in (-0.25, 0, 0.25)]
-    return on_post(parts, height=0.45)
-
-
-def controller():
-    body = [
-        (-0.55, 0.18), (-0.3, 0.26), (0.3, 0.26), (0.55, 0.18), (0.62, -0.1),
-        (0.5, -0.3), (0.32, -0.26), (0.18, -0.1), (-0.18, -0.1), (-0.32, -0.26),
-        (-0.5, -0.3), (-0.62, -0.1),
-    ]
-    parts = [prism("Violet", body, 0.2, location=(0, 0, 0.95))]
-    parts += [
-        cube("Light", (0.2, 0.06, 0.06), location=(-0.32, -0.1, 0.98)),
-        cube("Light", (0.06, 0.06, 0.2), location=(-0.32, -0.1, 0.98)),
-    ]
-    parts += [
-        sphere("Pink" if i % 2 else "Teal", 0.045, location=(0.3 + dx, -0.1, 0.98 + dz))
-        for i, (dx, dz) in enumerate(((0.08, 0), (-0.08, 0), (0, 0.08), (0, -0.08)))
-    ]
-    return on_post(parts, height=0.7)
-
-
-def house():
-    roof = [(-0.52, 0), (0.52, 0), (0, 0.42)]
-    return [
-        cube("Rose", (0.84, 0.66, 0.6), location=(0, 0, 0.3)),
-        prism("Dark", roof, 0.76, location=(0, 0, 0.6)),
-        cube("Dark", (0.12, 0.14, 0.32), location=(0.22, 0.22, 0.95)),
-        cube("Dark", (0.2, 0.04, 0.34), location=(0, -0.33, 0.17)),
-        cube("Light", (0.16, 0.04, 0.14), location=(-0.26, -0.33, 0.38)),
-        cube("Light", (0.16, 0.04, 0.14), location=(0.26, -0.33, 0.38)),
-        cube("Light", (0.16, 0.04, 0.12), location=(0, -0.34, 0.72)),
-    ]
-
-
-def paw():
-    parts = [sphere("Violet", 0.28, location=(0, 0, 0.82), scale=(1.15, 0.35, 0.9))]
-    for x, z in ((-0.33, 1.12), (-0.12, 1.24), (0.12, 1.24), (0.33, 1.12)):
-        parts.append(sphere("Violet", 0.11, location=(x, 0, z), scale=(1, 0.4, 1.2)))
-    return on_post(parts, height=0.55)
-
-
-def mountain():
-    return [
-        cylinder("Stone", 0.62, 1.3, vertices=6, radius_top=0, location=(0, 0, 0.65)),
-        cylinder("Snow", 0.2, 0.42, vertices=6, radius_top=0, location=(0, 0, 1.09)),
-        cylinder("Stone", 0.44, 0.84, vertices=5, radius_top=0, location=(0.55, 0.15, 0.42)),
-        cylinder("Snow", 0.13, 0.26, vertices=5, radius_top=0, location=(0.55, 0.15, 0.71)),
-        cylinder("Stone", 0.38, 0.7, vertices=5, radius_top=0, location=(-0.5, -0.12, 0.35)),
-    ]
-
-
-def cap():
-    parts = [
-        cylinder("Dark", 0.3, 0.26, vertices=10, location=(0, 0, 0.82)),
-        cube("Dark", (0.95, 0.95, 0.06), location=(0, 0, 0.98), rotation=(0, 0, 45)),
-        sphere("Gold", 0.05, location=(0, 0, 1.03)),
-        cylinder("Gold", 0.015, 0.5, vertices=6, location=(0.44, 0, 0.77), rotation=(0, 10, 0)),
-        cylinder("Gold", 0.05, 0.14, vertices=6, location=(0.48, 0, 0.5)),
-    ]
-    return on_post(parts, height=0.7)
-
-
-def note():
-    parts = []
-    for x in (-0.25, 0.25):
-        parts += [
-            sphere("Violet", 0.16, location=(x, 0, 0.55), rotation=(0, -25, 0), scale=(1.3, 0.6, 0.9)),
-            cube("Violet", (0.05, 0.05, 0.75), location=(x + 0.17, 0, 0.92)),
-        ]
-    parts.append(cube("Violet", (0.56, 0.07, 0.12), location=(0.17, 0, 1.28), rotation=(0, -8, 0)))
-    return on_post(parts, height=0.4)
-
-
-def laptop():
-    hinge = (0, 0.22, 0.4)
-    return [
-        cube("Stone", (1.0, 0.7, 0.34), location=(0, 0, 0.17)),
-        cube("Metal", (0.8, 0.5, 0.04), location=(0, -0.02, 0.36)),
-        cube("Dark", (0.6, 0.26, 0.012), location=(0, -0.06, 0.385)),
-        cube("Metal", (0.8, 0.04, 0.52), location=(hinge[0], hinge[1] + 0.06, hinge[2] + 0.25), rotation=(-14, 0, 0)),
-        cube("Teal", (0.7, 0.02, 0.42), location=(hinge[0], hinge[1] + 0.03, hinge[2] + 0.26), rotation=(-14, 0, 0)),
-    ]
-
-
-def flower():
-    parts = [cylinder("Leaf", 0.04, 0.9, vertices=6, location=(0, 0, 0.45))]
-    for i in range(5):
-        a = math.radians(i * 72 + 90)
-        parts.append(
-            sphere(
-                "Pink",
-                0.2,
-                location=(math.cos(a) * 0.24, 0, 1.05 + math.sin(a) * 0.24),
-                rotation=(0, -math.degrees(a), 0),
-                scale=(1.4, 0.35, 0.8),
-            )
-        )
-    parts += [
-        sphere("Gold", 0.11, location=(0, -0.03, 1.05), scale=(1, 0.6, 1)),
-        sphere("Leaf", 0.14, location=(0.14, 0, 0.4), rotation=(0, -35, 0), scale=(1.4, 0.3, 0.6)),
-        sphere("Leaf", 0.14, location=(-0.14, 0, 0.55), rotation=(0, 35, 0), scale=(1.4, 0.3, 0.6)),
-    ]
-    return parts
-
-
-def heart():
-    outline = []
-    for i in range(28):
-        t = i / 28 * math.tau
-        x = 16 * math.sin(t) ** 3
-        y = 13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)
-        outline.append((x / 34, y / 34))
-    ecg = [(-0.42, 0.02), (-0.15, 0.02), (-0.08, 0.2), (0.0, -0.18), (0.07, 0.02), (0.42, 0.02)]
-    parts = [prism("Pink", outline, 0.22, location=(0, 0, 1.0))]
-    for (x0, y0), (x1, y1) in zip(ecg, ecg[1:]):
-        length = math.hypot(x1 - x0, y1 - y0)
-        angle = math.degrees(math.atan2(y1 - y0, x1 - x0))
-        parts.append(
-            cube(
-                "Light",
-                (length, 0.03, 0.035),
-                location=((x0 + x1) / 2, -0.12, 1.0 + (y0 + y1) / 2),
-                rotation=(0, -angle, 0),
-            )
-        )
-    return on_post(parts, height=0.5)
-
-
-def card():
-    parts = [
-        prism("Violet", rounded_rect(1.1, 0.7, 0.08), 0.06, location=(0, 0, 0.95)),
-        cube("Gold", (0.2, 0.03, 0.15), location=(-0.3, -0.04, 1.0)),
-        cube("Dark", (1.1, 0.03, 0.1), location=(0, -0.035, 1.18)),
-        cube("Light", (0.5, 0.03, 0.04), location=(0.1, -0.04, 0.78)),
-    ]
-    return on_post(parts, height=0.6)
-
-
-def truck():
-    parts = [
-        cube("Hull", (0.5, 1.2, 0.5), location=(0, -0.25, 0.42)),
-        cube("Pink", (0.48, 0.42, 0.44), location=(0, 0.6, 0.39)),
-        cube("Glass", (0.4, 0.04, 0.18), location=(0, 0.82, 0.5)),
-        cube("Dark", (0.5, 1.7, 0.08), location=(0, 0.05, 0.13)),
-        cube("Light", (0.08, 0.03, 0.06), location=(0.15, 0.82, 0.26)),
-        cube("Light", (0.08, 0.03, 0.06), location=(-0.15, 0.82, 0.26)),
-    ]
-    for y in (0.55, -0.35, -0.7):
-        for x in (0.27, -0.27):
-            parts.append(cylinder("Dark", 0.13, 0.08, vertices=10, location=(x, y, 0.13), rotation=(0, 90, 0)))
-    return parts
-
-
-def kiosk():
-    return [
-        cube("Dark", (0.6, 0.45, 1.3), location=(0, 0, 0.65)),
-        cube("Teal", (0.48, 0.04, 0.42), location=(0, -0.21, 0.86), rotation=(-10, 0, 0)),
-        cube("Pink", (0.6, 0.5, 0.16), location=(0, 0, 1.38)),
-        cube("Metal", (0.62, 0.3, 0.06), location=(0, -0.3, 0.6), rotation=(20, 0, 0)),
-        sphere("Pink", 0.05, location=(-0.12, -0.33, 0.66)),
-        sphere("Teal", 0.05, location=(0.1, -0.33, 0.66)),
-    ]
-
-
-def martini():
-    return [
-        cylinder("Dark", 0.3, 0.04, vertices=12, location=(0, 0, 0.02)),
-        cylinder("Glass", 0.03, 0.62, vertices=6, location=(0, 0, 0.33)),
-        cylinder("Glass", 0.02, 0.5, vertices=12, radius_top=0.48, location=(0, 0, 0.88)),
-        cylinder("Violet", 0.015, 0.4, vertices=12, radius_top=0.38, location=(0, 0, 0.88)),
-        cylinder("Metal", 0.012, 0.6, vertices=4, location=(0.12, 0, 1.0), rotation=(0, 35, 0)),
-        sphere("Leaf", 0.08, location=(0.04, 0, 0.88)),
-    ]
-
-
-def mic():
-    return [
-        cylinder("Dark", 0.3, 0.05, vertices=10, location=(0, 0, 0.025)),
-        cylinder("Metal", 0.03, 0.95, vertices=6, location=(0, 0, 0.5)),
-        cylinder("Metal", 0.06, 0.32, vertices=8, location=(0, 0.06, 1.06), rotation=(-25, 0, 0)),
-        sphere("Light", 0.13, segments=8, rings=6, location=(0, 0.14, 1.26)),
-        cylinder("Pink", 0.135, 0.04, vertices=8, location=(0, 0.12, 1.2), rotation=(-25, 0, 0)),
-    ]
-
-
-def crystal():
-    parts = []
-    shards = ((0, 0, 1.3, 0.2, 0), (0.25, 0.1, 0.8, 0.13, 22), (-0.22, 0.12, 0.95, 0.14, -18),
-              (0.05, -0.26, 0.7, 0.12, 15), (-0.1, 0.25, 0.6, 0.1, -10))
-    for x, y, height, radius, tilt in shards:
-        parts.append(
-            cylinder("Crystal", radius, height, vertices=6, radius_top=0.0,
-                     location=(x, y, height / 2), rotation=(tilt * 0.4, tilt, 0))
-        )
-    parts.append(ico("Stone", 0.32, location=(0, 0, 0.05), scale=(1.3, 1.3, 0.35)))
-    return parts
-
-
-LANDMARKS = {
-    "bubble": bubble, "controller": controller, "house": house, "paw": paw,
-    "mountain": mountain, "cap": cap, "note": note, "laptop": laptop,
-    "flower": flower, "heart": heart, "card": card, "truck": truck,
-    "kiosk": kiosk, "martini": martini, "mic": mic, "crystal": crystal,
-}
-
-# --------------------------------------------------------------------------- #
 # Build and export
 # --------------------------------------------------------------------------- #
 
 build_ship()
-build_outpost()
-for key, build in LANDMARKS.items():
-    join(f"Landmark_{key}", build())
 
 output = sys.argv[sys.argv.index("--") + 1] if "--" in sys.argv else "voyage.glb"
 bpy.ops.export_scene.gltf(

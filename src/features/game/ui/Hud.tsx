@@ -3,36 +3,30 @@ import { useStore } from '@/shared/lib/store'
 import { planets } from '../planets'
 import { isSurveyed, type GameStore } from '../store'
 import type { AnchorRegistry } from './anchors'
+import { ComboMeter } from './ComboMeter'
+import { GoldenCallout } from './GoldenCallout'
+import { useBankedScore } from './useBankedScore'
 
 const numberFormat = new Intl.NumberFormat('en-US')
 
 function Score({ store }: { store: GameStore }) {
-  const score = useStore(store, (s) => s.score)
-  const gain = useStore(store, (s) => s.gain)
+  const { value, landed } = useBankedScore(store)
+  const motes = useStore(store, (s) => s.motesCollected)
+  const golden = useStore(store, (s) => s.goldenCaught)
+  // Re-keyed whenever points land (an outpost's arrive, an orb) so it bumps.
+  const bump = landed * 100_000 + golden * 1000 + motes
 
   return (
-    <>
-      <p
-        className="pointer-events-none absolute top-16 right-6 z-10 font-mono text-2xl tracking-tight tabular-nums sm:top-5 sm:right-auto sm:left-1/2 sm:-translate-x-1/2"
-        aria-label={`Score ${score}`}
-      >
-        {numberFormat.format(score)}
-      </p>
-      {gain && (
-        <p
-          key={gain.id}
-          role="status"
-          className="pointer-events-none absolute top-28 right-6 z-10 animate-[flash_1.8s_var(--ease-out-expo)_both] text-right whitespace-nowrap sm:top-20 sm:right-8"
-        >
-          <span className="block text-gradient text-lg font-semibold tracking-tight">
-            {gain.label}
-          </span>
-          <span className="font-mono text-sm text-fg-muted">
-            +{numberFormat.format(gain.points)}
-          </span>
-        </p>
-      )}
-    </>
+    <p
+      key={bump}
+      data-score
+      className={`pointer-events-none absolute top-16 right-6 z-10 font-mono text-2xl tracking-tight tabular-nums sm:top-5 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 ${
+        bump ? 'animate-[bump_0.7s_var(--ease-out-expo)_both]' : ''
+      }`}
+      aria-label={`Score ${value}`}
+    >
+      {numberFormat.format(value)}
+    </p>
   )
 }
 
@@ -44,9 +38,9 @@ function Hint({ store }: { store: GameStore }) {
 
   const copy =
     phase === 'warp'
-      ? 'Steer through the stardust · '
+      ? 'Steer into the stardust · catch them in a row for a combo · '
       : phase === 'surface' && scannedCount === 0
-        ? 'Steer left and right · fly into a glowing ring to scan its outpost · '
+        ? 'Steer left and right · grab the stardust on the way · fly into a glowing ring to bring its outpost online for +100 · '
         : null
   if (!copy) return null
 
@@ -72,7 +66,7 @@ export function Hud({
   const phase = useStore(store, (s) => s.phase)
   const planetIndex = useStore(store, (s) => s.planetIndex)
   const scanned = useStore(store, (s) => s.scanned)
-  const reading = useStore(store, (s) => s.detailsId !== null)
+  const reading = useStore(store, (s) => s.readingId !== null || s.detailsId !== null)
 
   if (phase === 'finale') return null
   const planet = planets[planetIndex]
@@ -84,6 +78,8 @@ export function Hud({
   return (
     <>
       <Score store={store} />
+      <ComboMeter store={store} />
+      <GoldenCallout store={store} />
 
       {phase === 'launch' && (
         <div

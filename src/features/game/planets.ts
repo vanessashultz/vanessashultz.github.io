@@ -4,7 +4,6 @@ import {
   formatPeriod,
   leadership,
   profile,
-  skills,
   work,
   type Experience,
   type StoryBeat,
@@ -177,13 +176,14 @@ export const planets: readonly PlanetSpec[] = [
     accent: '#ff2e88',
     radius: 11,
     surface: {
+      // A night-side city world: deep blue land, warm lights, pink beacons.
       kind: 'city',
-      colors: ['#1a0f2e', '#7a2357', '#e0507f'],
-      atmosphere: '#ff5ca8',
+      colors: ['#070c1f', '#142449', '#3b5490'],
+      atmosphere: '#8f7dff',
       glow: '#ffd28a',
     },
     moons: [
-      { size: 0.8, distance: 21.0, color: '#ffb0d0', speed: 0.08 },
+      { size: 0.8, distance: 21.0, color: '#c8d4f0', speed: 0.08 },
       { size: 0.55, distance: 27.5, color: '#9a8fb8', speed: -0.05 },
     ],
     outposts: work.map(experienceOutpost),
@@ -204,34 +204,6 @@ export const planets: readonly PlanetSpec[] = [
     rings: { inner: 1.6, outer: 2.6, color: '#f0b8ff', tilt: -0.3 },
     moons: [{ size: 0.65, distance: 24.0, color: '#7fe8d8', speed: 0.06 }],
     outposts: leadership.map(experienceOutpost),
-  },
-  {
-    id: 'tech',
-    name: 'Tech stack',
-    designation: 'VS-5 · Forge',
-    tagline: 'Every crystal is a toolkit. Fly through to light it up.',
-    accent: '#5ff5e0',
-    radius: 8.5,
-    surface: {
-      kind: 'crystal',
-      colors: ['#0c0a1c', '#232046', '#3a3570'],
-      atmosphere: '#3fe0d8',
-      glow: '#5ff5e0',
-    },
-    moons: [
-      { size: 0.45, distance: 17.0, color: '#5ff5e0', speed: 0.12 },
-      { size: 0.35, distance: 20.0, color: '#ff8ac0', speed: -0.09 },
-      { size: 0.3, distance: 23.0, color: '#c49bff', speed: 0.07 },
-    ],
-    outposts: skills.map((group) => ({
-      id: `skills-${group.id}`,
-      landmark: 'crystal',
-      label: group.name,
-      title: group.hook,
-      meta: group.name,
-      lines: group.skills,
-      chips: true,
-    })),
   },
 ]
 

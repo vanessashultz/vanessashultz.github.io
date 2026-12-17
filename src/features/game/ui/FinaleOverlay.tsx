@@ -20,6 +20,7 @@ export function FinaleOverlay({ store, onExit, onReplay }: FinaleOverlayProps) {
   const scanned = useStore(store, (s) => s.scanned.length)
   const motesCollected = useStore(store, (s) => s.motesCollected)
   const motesTotal = useStore(store, (s) => s.motesTotal)
+  const goldenCaught = useStore(store, (s) => s.goldenCaught)
   const previousBest = useStore(store, (s) => s.previousBest)
 
   if (!nameFormed || previousBest === null) return null
@@ -30,6 +31,8 @@ export function FinaleOverlay({ store, onExit, onReplay }: FinaleOverlayProps) {
     ['Planets', String(planets.length)],
     ['Outposts scanned', `${scanned} / ${totalOutposts}`],
     ['Stardust', `${motesCollected} / ${motesTotal}`],
+    // One golden orb in each warp between planets.
+    ['Golden orbs', `${goldenCaught} / ${planets.length}`],
   ] as const
 
   return (

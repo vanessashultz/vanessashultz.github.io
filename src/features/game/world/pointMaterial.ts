@@ -39,12 +39,14 @@ void main() {
 const fragmentShader = /* glsl */ `
 varying vec3 vColor;
 varying float vAlpha;
+uniform float uGlow;
 
 void main() {
   float d = length(gl_PointCoord - 0.5);
   float halo = smoothstep(0.5, 0.0, d);
   float core = smoothstep(0.14, 0.0, d);
-  gl_FragColor = vec4(vColor * (halo * halo + core), (halo * halo + core) * vAlpha);
+  float brightness = halo * halo * uGlow + core;
+  gl_FragColor = vec4(vColor * brightness, min(brightness, 1.0) * vAlpha);
 }
 `
 
@@ -53,6 +55,8 @@ interface PointMaterialOptions {
   twinkle?: number
   /** Wrap Z around the camera; for the endless background starfield. */
   wrapDepth?: number
+  /** Multiplier for the soft halo; leave at 1 for ordinary stars. */
+  glow?: number
 }
 
 /** Soft, additive, glowing points: one shader for stars, stardust, the engine glow and the finale. */
@@ -60,6 +64,7 @@ export function createPointMaterial({
   opacity = 1,
   twinkle = 0,
   wrapDepth,
+  glow = 1,
 }: PointMaterialOptions = {}) {
   return new ShaderMaterial({
     vertexShader,
@@ -70,6 +75,7 @@ export function createPointMaterial({
       uPixelRatio: { value: 1 },
       uOpacity: { value: opacity },
       uTwinkle: { value: twinkle },
+      uGlow: { value: glow },
       uCameraZ: { value: 0 },
       uDepth: { value: wrapDepth ?? 0 },
     },

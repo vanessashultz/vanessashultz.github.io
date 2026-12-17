@@ -12,7 +12,7 @@ export const profile: Profile = {
     { label: 'Email', href: 'mailto:vanessa.shultz1@gmail.com' },
   ],
   intro:
-    'I am a software engineer who builds **clean**, **innovative** things people can touch: web apps, kiosks, games and the occasional robot.',
+    'I’m a full stack software engineer who turns messy problems into **clean, dependable** software, built for the people who use it.',
   story: [
     {
       id: 'origin',
@@ -21,59 +21,68 @@ export const profile: Profile = {
       keyPoints: [
         'Saw AAC devices give people a voice',
         'Switched to engineering to help at scale',
-        'A fast-learning problem solver',
+        'Still building for real people',
       ],
       paragraphs: [
-        'I started in speech pathology where I was introduced to the transformative impact of **Augmentative and Alternative Communication (AAC)** devices, which enabled individuals with communication challenges to express themselves.',
-        'Motivated by this experience, I transitioned to software engineering, where I could make a broader difference while leveraging my problem-solving skills. By combining my passion for helping others, ability to quickly research and learn, and desire to innovate, I found a path to create **meaningful and lasting impact** in the lives of many.',
+        'I started out in speech pathology, where I watched **Augmentative and Alternative Communication (AAC)** devices give people a voice. It showed me how impactful the right technology can be.',
+        'I moved into software to make that kind of difference for more people at once. A lot carried over: listening closely, breaking a hard problem into small steps, and learning whatever the job needs, fast.',
       ],
     },
     {
       id: 'play',
-      title: 'Player one',
-      hook: 'A gamer at heart.',
+      title: 'Off duty',
+      hook: 'Sci-fi fan, cozy gamer.',
       keyPoints: [
-        'The Mass Effect series',
-        'Hogwarts Legacy and It Takes Two',
-        'Audiobooks on Libby',
+        'Watching Star Trek: The Next Generation',
+        'Playing Mass Effect',
+        'Farming in Stardew Valley',
       ],
       paragraphs: [
-        'In my free time, I enjoy playing video games, such as the **Mass Effect Series**, **Hogwarts Legacy**, and **It Takes Two**. You will often find me listening to new books through Libby or learning a new skill through Skillshare.',
+        '**Star Trek: The Next Generation** and **Mass Effect** are the reason this portfolio is a voyage between planets. When I want something slower, I’m back on my farm in **Stardew Valley**.',
       ],
     },
     {
       id: 'craft',
       title: 'Maker',
-      hook: 'I build tiny worlds by hand.',
+      hook: 'Crochet hooks and LEGO bricks.',
       keyPoints: [
-        'A DIY miniature house',
-        'Crochet and Procreate art',
-        'Restoring antique furniture',
+        'Crochet and LEGO',
+        'Souvenirs from LEGOLAND New York',
+        'More LEGO kits than my carry-on could hold',
       ],
       paragraphs: [
-        'Crafting and DIY projects take up a large part of my time. My crafts include crocheting, digital art through Procreate, drawing, restoring antique furniture and my proudest achievement: **a DIY miniature house project**.',
+        'Crafting is how I unwind, whether that’s crochet, LEGO or whatever I can build with my hands. Every trip to install the **LEGO Ferrari experience at LEGOLAND New York** ended the same way: me buying more LEGO kits than my carry-on could hold.',
+      ],
+    },
+    {
+      id: 'tinker',
+      title: 'Tinkerer',
+      hook: 'Code that leaves the screen.',
+      keyPoints: [
+        'Cakes that move',
+        'Little toys with a brain inside',
+        'Taught it at Kansas City Developer Conference',
+      ],
+      paragraphs: [
+        'Some of my favorite projects always want to leave the confines of the screen. I’ve hidden **microcontrollers** inside cakes that move and little toys that come to life, and I loved it enough to teach it: at the **Kansas City Developer Conference** I ran a hands-on workshop where developers built their own across 12 hardware stations.',
       ],
     },
     {
       id: 'home',
       title: 'Home crew',
-      hook: 'Three cats, two poodles, one tea.',
+      hook: 'Three cats, two poodles, one matcha.',
+      figures: [
+        { value: '3', label: 'cats' },
+        { value: '2', label: 'poodles' },
+        { value: '1', label: 'matcha, always' },
+      ],
       keyPoints: [
         'Standard poodles Violet and Lola',
         'Daily walks around the city',
-        'Always a cup of tea in hand',
+        'Always a matcha in hand',
       ],
       paragraphs: [
-        'On video, you can find me with a cup of tea in hand surrounded by one of my three cats and two dogs. My two standard poodles, **Violet and Lola**, love joining me on daily walks around the city.',
-      ],
-    },
-    {
-      id: 'heights',
-      title: 'Happy place',
-      hook: 'Happiest at 12,000 feet.',
-      keyPoints: ['Mountains are my favorite place', 'After the altitude sickness wears off'],
-      paragraphs: [
-        'My favorite place in the world is **12,000 feet above sea level** on a mountain (after the altitude sickness wears off of course).',
+        'On a video call you’ll usually catch a matcha in my hand and at least one of my **three cats** wandering past, tail-first into the camera. And my standard poodles, **Violet and Lola**, keep me honest about stepping away from the keyboard: no bug is more urgent than their afternoon walk.',
       ],
     },
   ],

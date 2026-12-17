@@ -10,9 +10,7 @@ interface StoryDetailsProps {
 export function StoryDetails({ beat, as: Heading = 'h3' }: StoryDetailsProps) {
   return (
     <article className="flex flex-col gap-4">
-      <Heading className="font-mono text-xs tracking-wide text-teal uppercase">
-        {beat.title}
-      </Heading>
+      <Heading className="text-sm font-medium text-fg">{beat.title}</Heading>
       {beat.paragraphs.map((paragraph) => (
         <p key={paragraph} className="leading-relaxed text-fg-muted">
           <RichText text={paragraph} />

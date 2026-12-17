@@ -58,6 +58,8 @@ export interface StoryBeat {
   hook: string
   keyPoints: readonly string[]
   paragraphs: readonly RichText[]
+  /** Optional headline numbers, shown big on the site's card for this chapter. */
+  figures?: readonly { value: string; label: string }[]
 }
 
 export interface Degree {
