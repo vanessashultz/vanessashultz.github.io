@@ -1,38 +1,61 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Portfolio v3: Constellation Voyage
 
-## Getting Started
+Vanessa Shultz's portfolio. First-time visitors can **play** it: pilot a comet
+through a night sky where every chapter (origin, work, leadership) is a ring to
+fly through and a picture constellation that sketches itself in (a speech
+bubble, a truck, a martini glass...), ending with the stars spelling her name.
+Stardust trails build combos and centred passes score "Perfect", but you can't
+fail: every gate always opens its chapter. Or visitors can **skip** straight to
+a scroll-driven site with the same content.
 
-First, run the development server:
+**Editing the game:** card copy is `hook` + `keyPoints` in `src/content/*.ts`;
+figures are drawn in `src/features/game/world/figures.ts`; feel and scoring are
+tuned in `src/features/game/config.ts` and `store.ts`.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
+## Stack
+React 19 · TypeScript (strict) · Vite · Tailwind v4 · GSAP (ScrollTrigger, SplitText) · Lenis · Three.js · oxlint · Vitest
+
+## Scripts
+| Command | What it does |
+|---|---|
+| `npm run dev` | Dev server |
+| `npm run check` | Typecheck + lint + tests |
+| `npm run build` | Production build to `dist/` |
+| `npm run preview` | Serve the production build |
+
+## How it fits together
+```
+src/
+  content/        Single source of truth: profile, work, leadership (typed data, no JSX)
+  app/            Mode machine (intro → game | site), lazy views, error boundary
+  features/
+    intro/        Front door: pure HTML/CSS + aurora, paints instantly
+    aurora/       Hand-written WebGL2 shader background (~3 KB, no library)
+    site/         Scroll site: sections, Lenis + ScrollTrigger, data-attribute reveals
+    game/         The voyage (lazy chunk)
+      engine/     Loop, input, adaptive quality: plain TS
+      world/      Three.js scene: starfield, constellations, comet, name finale
+      ui/         React overlays: HUD, discovery card, gate marker, finale
+      store.ts    Tiny external store: the only bridge between engine and React
+  shared/         UI primitives, hooks, GSAP setup, store
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+**Editing content:** change `src/content/*.ts`. The game and the site both
+render from it. Wrap a phrase in `**double asterisks**` to highlight it.
 
-You can start editing the page by modifying `pages/index.tsx`. The page auto-updates as you edit the file.
+## Performance decisions
+- **First load ≈ 78 KB gz JS.** Three.js (≈140 KB gz game chunk) is only fetched
+  when someone hovers, focuses or taps a Play control. Skippers never download it.
+- Starfield is one `Points` draw call wrapped around the camera in the vertex
+  shader. Glow is additive sprites, not post-processing.
+- Adaptive pixel ratio (`engine/quality.ts`) steps down on slow devices.
+- Rendering pauses when the tab is hidden or the aurora is off-screen.
+- Gerhaus is subset to Latin WOFF2 (10 KB, from 149 KB).
+- Reduced motion or no WebGL2 → straight to the site with static visuals.
+- Returning visitors land on the site (`localStorage`) with a "Replay the voyage" button.
+- Deep links: `#work`, `#leadership`, `#about`, `#contact`, `#site`.
 
-[API routes](https://nextjs.org/docs/api-routes/introduction) can be accessed on [http://localhost:3000/api/hello](http://localhost:3000/api/hello). This endpoint can be edited in `pages/api/hello.ts`.
-
-The `pages/api` directory is mapped to `/api/*`. Files in this directory are treated as [API routes](https://nextjs.org/docs/api-routes/introduction) instead of React pages.
-
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+## Deploy
+`.github/workflows/deploy.yml` builds and publishes to GitHub Pages on push to
+`main`. `public/CNAME` is `simplynessa.dev`. Point the repo's Pages settings at
+"GitHub Actions" when you're ready to cut over from the old site.

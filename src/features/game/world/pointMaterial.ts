@@ -1,0 +1,119 @@
+import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, ShaderMaterial } from 'three'
+
+const vertexShader = /* glsl */ `
+attribute float aSize;
+attribute vec3 aColor;
+attribute float aPhase;
+
+uniform float uTime;
+uniform float uPixelRatio;
+uniform float uOpacity;
+uniform float uTwinkle;
+#ifdef WRAP_Z
+uniform float uCameraZ;
+uniform float uDepth;
+#endif
+
+varying vec3 vColor;
+varying float vAlpha;
+
+void main() {
+  vec3 p = position;
+#ifdef WRAP_Z
+  // Keep stars in a fixed-depth slab ahead of the camera: an endless field from one buffer.
+  p.z = uCameraZ - mod(uCameraZ - p.z, uDepth);
+#endif
+  vec4 mv = modelViewMatrix * vec4(p, 1.0);
+  gl_Position = projectionMatrix * mv;
+
+  float depth = -mv.z;
+  gl_PointSize = min(aSize * uPixelRatio * (60.0 / depth), 72.0);
+
+  float twinkle = mix(1.0, 0.55 + 0.45 * sin(uTime * 1.7 + aPhase), uTwinkle);
+  float nearFade = smoothstep(0.5, 6.0, depth);
+  vColor = aColor;
+  vAlpha = uOpacity * twinkle * nearFade;
+}
+`
+
+const fragmentShader = /* glsl */ `
+varying vec3 vColor;
+varying float vAlpha;
+
+void main() {
+  float d = length(gl_PointCoord - 0.5);
+  float halo = smoothstep(0.5, 0.0, d);
+  float core = smoothstep(0.14, 0.0, d);
+  gl_FragColor = vec4(vColor * (halo * halo + core), (halo * halo + core) * vAlpha);
+}
+`
+
+interface PointMaterialOptions {
+  opacity?: number
+  twinkle?: number
+  /** Wrap Z around the camera; for the endless background starfield. */
+  wrapDepth?: number
+}
+
+/** Soft, additive, glowing points: one shader for stars, stardust, the engine glow and the finale. */
+export function createPointMaterial({
+  opacity = 1,
+  twinkle = 0,
+  wrapDepth,
+}: PointMaterialOptions = {}) {
+  return new ShaderMaterial({
+    vertexShader,
+    fragmentShader,
+    defines: wrapDepth ? { WRAP_Z: '' } : {},
+    uniforms: {
+      uTime: { value: 0 },
+      uPixelRatio: { value: 1 },
+      uOpacity: { value: opacity },
+      uTwinkle: { value: twinkle },
+      uCameraZ: { value: 0 },
+      uDepth: { value: wrapDepth ?? 0 },
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: AdditiveBlending,
+  })
+}
+
+export interface PointData {
+  positions: Float32Array
+  colors: Float32Array
+  sizes: Float32Array
+  phases: Float32Array
+}
+
+export function allocatePoints(count: number): PointData {
+  return {
+    positions: new Float32Array(count * 3),
+    colors: new Float32Array(count * 3),
+    sizes: new Float32Array(count),
+    phases: new Float32Array(count),
+  }
+}
+
+export function createPointGeometry({
+  positions,
+  colors,
+  sizes,
+  phases,
+}: PointData): BufferGeometry {
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(positions, 3))
+  geometry.setAttribute('aColor', new BufferAttribute(colors, 3))
+  geometry.setAttribute('aSize', new BufferAttribute(sizes, 1))
+  geometry.setAttribute('aPhase', new BufferAttribute(phases, 1))
+  return geometry
+}
+
+const scratch = new Color()
+
+export function writeColor(target: Float32Array, index: number, color: string | Color): void {
+  const c = typeof color === 'string' ? scratch.set(color) : color
+  target[index * 3] = c.r
+  target[index * 3 + 1] = c.g
+  target[index * 3 + 2] = c.b
+}

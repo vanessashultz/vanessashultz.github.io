@@ -1,0 +1,237 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+@import '@fontsource-variable/geist-mono';
+
+@font-face {
+  font-family: 'Gerhaus';
+  /* Latin subset, WOFF2: 10 KB vs 149 KB for the original TTF. */
+  src: url('/fonts/Gerhaus.woff2') format('woff2');
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+  --font-display: 'Gerhaus', 'Geist Variable', sans-serif;
+
+  --color-ink: #07060b;
+  --color-ink-raised: #0e0c16;
+  --color-fg: #f4f2fa;
+  --color-fg-muted: #a7a3b8;
+  --color-fg-subtle: #6d6880;
+  --color-line: rgb(255 255 255 / 0.08);
+
+  --color-pink: #ff2e88;
+  --color-violet: #b84dff;
+  --color-teal: #2fd4d0;
+  --color-mint: #5dd9c1;
+
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+
+  --animate-rise: rise 1.4s var(--ease-out-expo) both;
+  --animate-twinkle: twinkle 6s ease-in-out infinite alternate;
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+      filter: blur(10px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+
+  @keyframes flash {
+    0% {
+      opacity: 0;
+      transform: translateY(12px) scale(0.85);
+    }
+    15% {
+      opacity: 1;
+      transform: scale(1.06);
+    }
+    30% {
+      transform: scale(1);
+    }
+    75% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-16px);
+    }
+  }
+
+  /* A hologram line powering up as it rises out of the projector. */
+  @keyframes holo {
+    0% {
+      opacity: 0;
+      transform: translateY(18px) scaleY(0.2);
+      filter: blur(6px);
+    }
+    40% {
+      opacity: 0.6;
+    }
+    55% {
+      opacity: 0.25;
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+      filter: none;
+    }
+  }
+
+  /* The jump to warp: a bloom of light that hides the hand-off between worlds. */
+  @keyframes warp-flash {
+    0%,
+    55% {
+      opacity: 0;
+    }
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+
+  @keyframes twinkle {
+    from {
+      opacity: 0.35;
+    }
+    to {
+      opacity: 0.9;
+    }
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-ink);
+    color: var(--color-fg);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply font-sans;
+    overflow-x: clip;
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--color-pink) 45%, transparent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-teal);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+}
+
+@utility text-gradient {
+  background: linear-gradient(
+    100deg,
+    var(--color-pink),
+    var(--color-violet) 45%,
+    var(--color-teal)
+  );
+  background-clip: text;
+  color: transparent;
+}
+
+/* Frosted panel. Kept to a handful of elements: backdrop-filter is not free. */
+@utility glass {
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.07), rgb(255 255 255 / 0.02));
+  border: 1px solid var(--color-line);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+}
+
+/* Like glass but with no backdrop blur: for the many cards that sit over plain ink. */
+@utility surface {
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.015));
+  border: 1px solid var(--color-line);
+}
+
+/* Pointer-following glow; `--glow-x/y` are written straight to the element by `usePointerGlow`. */
+@utility pointer-glow {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    opacity: var(--glow-opacity, 0);
+    transition: opacity 300ms ease;
+    background: radial-gradient(
+      420px circle at var(--glow-x, 50%) var(--glow-y, 50%),
+      color-mix(in oklab, var(--color-violet) 22%, transparent),
+      transparent 60%
+    );
+  }
+}
+
+/* Static stand-in for the WebGL aurora: shown first, and kept when WebGL or motion is off. */
+@utility aurora-fallback {
+  background:
+    radial-gradient(60% 50% at 20% 30%, rgb(184 77 255 / 0.35), transparent 70%),
+    radial-gradient(50% 45% at 80% 25%, rgb(255 46 136 / 0.28), transparent 70%),
+    radial-gradient(55% 50% at 60% 85%, rgb(47 212 208 / 0.22), transparent 70%), var(--color-ink);
+}
+
+/* A cheap static starfield: tiled radial gradients, no canvas. */
+@utility starfield {
+  background-image:
+    radial-gradient(1px 1px at 12% 18%, white, transparent),
+    radial-gradient(1px 1px at 68% 32%, white, transparent),
+    radial-gradient(1.5px 1.5px at 38% 72%, white, transparent),
+    radial-gradient(1px 1px at 84% 84%, white, transparent),
+    radial-gradient(1px 1px at 52% 8%, white, transparent),
+    radial-gradient(1.5px 1.5px at 92% 54%, white, transparent),
+    radial-gradient(1px 1px at 24% 92%, white, transparent);
+  /* Coprime-ish tile sizes per layer so the repetition never lines up into a grid. */
+  background-size:
+    340px 340px,
+    470px 470px,
+    290px 290px,
+    530px 530px,
+    410px 410px,
+    610px 610px,
+    370px 370px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Hologram panels: translucent, faintly scanlined, tinted by --holo. */
+@utility holo {
+  color: var(--color-fg);
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 2px, rgb(255 255 255 / 0.035) 2px 3px),
+    linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--holo) 22%, transparent),
+      color-mix(in oklab, var(--holo) 8%, transparent)
+    );
+  border: 1px solid color-mix(in oklab, var(--holo) 55%, transparent);
+  box-shadow:
+    0 0 24px color-mix(in oklab, var(--holo) 25%, transparent),
+    inset 0 0 18px color-mix(in oklab, var(--holo) 12%, transparent);
+  backdrop-filter: blur(6px);
+  text-shadow: 0 0 12px color-mix(in oklab, var(--holo) 60%, transparent);
+}
