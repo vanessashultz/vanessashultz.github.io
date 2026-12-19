@@ -34,21 +34,30 @@ import { actions, type GameStore } from '../store'
 import { createGoldenOrb } from './goldenOrb'
 import { layoutGoldenOrb, layoutSurfaceOrbs, layoutWarpLane, type MotePosition } from './layout'
 import { loadModels, type ModelKit } from './models'
+import { createGalaxy, loadGalaxy, type Galaxy } from './galaxy'
 import { createNameFinale, NAME_WORLD_WIDTH, type NameFinale } from './nameFinale'
 import { createOutposts, type Outposts } from './outposts'
 import { createPlanet, SUN_DIRECTION, type Planet } from './planet'
-import { createProps } from './props'
 import { createShip } from './ship'
 import { createShipEnvironment } from './shipEnvironment'
+import { createShipLights, type Bounce, type GlintSource } from './shipLights'
 import { createStardust, MOTE_COLORS } from './stardust'
 import { createStarfield } from './starfield'
 
+/** The ship's own, brighter environment to reflect: it's nearly all metal. */
+const SHIP_ENVIRONMENT = { sky: '#2c2250', brightness: 2.4, panelSize: 7 }
 const BASE_FOV = 62
 const BOOST_FOV = 74
 /** Seconds the arrival title holds before landing on its own. */
 const ARRIVAL_HOLD = 2.8
 const LANDING_SECONDS = 2.4
-const LAUNCH_SECONDS = 1.9
+const LAUNCH_SECONDS = 2.2
+/** The lens widens this far as the ship climbs out, for a sense of speed. */
+const LAUNCH_FOV = BOOST_FOV + 6
+/** Seconds the camera and ship take to settle from the climb into warp flight. */
+const REJOIN_SECONDS = 1.4
+/** Seconds the ship holds before it starts cruising on a fresh warp. */
+const START_HOLD = 0.4
 /** Fraction of the screen width the finale's name should span. */
 const NAME_SCREEN_FILL = 0.7
 /** Where the finale's name hangs on the last leg. */
@@ -59,6 +68,13 @@ const ARRIVAL_SHIP_DROP = 3.2
 /** Surface stardust is seen from closer, so it's drawn smaller. */
 const SURFACE_CRYSTAL = { crystal: 0.4, glow: 14 }
 const GOLD = '#ffc94d'
+/** The warp to the final planet has a galaxy collision playing out in the distance. */
+const GALAXY_LEG = planets.length - 1
+/**
+ * The collision straddles the flight line, its discs turned edge-on to the ship,
+ * so the warp flies straight through the merging galaxies.
+ */
+const GALAXY_PLACE = { z: -WARP.length * 0.65, scale: 22, tilt: Math.PI / 2 }
 
 /** Total stardust in a voyage, in the warps and on the planets; the store needs it up front. */
 export const STARDUST_TOTAL =
@@ -142,6 +158,7 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
   const starfield = createStarfield(coarse ? 1600 : 3200)
   const ship = createShip()
   scene.add(starfield.object, ship.object, ship.glow)
+  const shipLights = createShipLights(ship.object)
 
   const pointMaterials: ShaderMaterial[] = [starfield.material, ...ship.materials]
   const applyPixelRatio = (dpr: number) => {
@@ -160,6 +177,7 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
   let disposed = false
   let kit: ModelKit | undefined
   let environment: Texture | undefined
+  let shipEnvironment: Texture | undefined
   let world: World | undefined
   let finale: NameFinale | undefined
 
@@ -168,7 +186,10 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
       if (disposed) return
       kit = loaded
       environment = createShipEnvironment(renderer)
-      ship.attachModel(loaded.ship(), environment)
+      shipEnvironment = createShipEnvironment(renderer, SHIP_ENVIRONMENT)
+      const model = loaded.ship()
+      ship.attachModel(model, shipEnvironment)
+      shipLights.attach(model)
       if (world && !world.outposts) attachOutposts(world)
     })
     .catch((error: unknown) => console.error('Voyage models failed to load', error))
@@ -185,6 +206,8 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
 
   // ------------------------------------------------------------------ warp --
   let flight: FlightState = createFlightState()
+  /** Seconds the ship holds still before cruising: only at the very start of the voyage. */
+  let throttleHold = START_HOLD
   let lane: MotePosition[] = []
   let stardust: ReturnType<typeof createStardust> | undefined
   let nextMote = 0
@@ -196,6 +219,9 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
   /** Where it started: it weaves around this line, which the chase stardust follows. */
   const goldenLine = { x: 0, y: 0 }
   let chaseTime = 0
+  let galaxy: Galaxy | undefined
+  /** Counts warps, so a galaxy that finishes loading late knows whether it's still wanted. */
+  let warpCount = 0
   /** True while a GSAP tween drives the ship and camera instead of the player. */
   let scripted = false
   let phaseTime = 0
@@ -213,8 +239,6 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
     planet.object.position.set(0, 0, planetZ(spec))
     const start = createPose(new Vector3(0, 0, 1), new Vector3(0, 1, 0))
     const positions = layoutTrail(spec.outposts.length, start, SURFACE.outpostSpacing, index + 7)
-    const props = createProps(spec, [start.up, ...positions], coarse ? 40 : 70)
-    planet.surface.add(props.object)
     const directions = layoutSurfaceOrbs(start.up, positions, index + 7)
     const dust = createStardust(
       directions.map((d) => d.clone().multiplyScalar(spec.radius + SURFACE.orbs.altitude)),
@@ -235,7 +259,6 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
         untrackPoints(dust.material)
         dust.dispose()
         created.outposts?.dispose()
-        props.dispose()
         planet.dispose()
       },
     }
@@ -264,6 +287,23 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
     nextMote = 0
     caught.clear()
 
+    removeGalaxy()
+    const warp = ++warpCount
+    if (index === GALAXY_LEG) {
+      loadGalaxy()
+        .then((data) => {
+          if (disposed || warp !== warpCount) return
+          galaxy = createGalaxy(data)
+          galaxy.object.position.set(0, 0, GALAXY_PLACE.z)
+          galaxy.object.scale.setScalar(GALAXY_PLACE.scale)
+          galaxy.object.rotation.x = GALAXY_PLACE.tilt
+          trackPoints(galaxy.material)
+          scene.add(galaxy.object)
+        })
+        // Scenery only: the voyage carries on without it.
+        .catch((error: unknown) => console.error(error))
+    }
+
     if (golden) {
       scene.remove(golden.object)
       untrackPoints(golden.material)
@@ -281,6 +321,7 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
     }
 
     flight = createFlightState()
+    throttleHold = START_HOLD
     camera.up.set(0, 1, 0)
     ship.resetTrail()
     scripted = false
@@ -318,6 +359,7 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
     const multiplier = comboMultiplier(streak)
     const next = comboMultiplier(streak + 1)
     ship.pulse(next > multiplier ? 1.6 : 1)
+    shipLights.flash(color)
     showBurst({
       label: multiplier > 1 ? `+${gained} ×${multiplier}` : `+${gained}`,
       color,
@@ -374,6 +416,7 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
       ship.pulse(2)
       kick = 0.8
       actions.catchGolden(store)
+      shipLights.flash(GOLD)
       showBurst({ label: `+${POINTS.golden}`, color: GOLD })
     }
   }
@@ -449,6 +492,7 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
   const fromCamera = { position: new Vector3(), quaternion: new Quaternion() }
   const fromShip = { position: new Vector3(), quaternion: new Quaternion() }
   const goalQuaternion = new Quaternion()
+  const scratchQuaternion = new Quaternion()
   const transition = { t: 0 }
 
   /** Where the ship and chase camera belong for the current pose. */
@@ -474,9 +518,24 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
     ship.object.rotateZ(banking * 0.45)
   }
 
+  function removeGalaxy() {
+    if (!galaxy) return
+    scene.remove(galaxy.object)
+    untrackPoints(galaxy.material)
+    galaxy.dispose()
+    galaxy = undefined
+  }
+
+  /** Plays the collision as the ship flies through it: merged by the time it arrives. */
+  function updateGalaxy(time: number) {
+    galaxy?.update(-flight.z / WARP.length, time)
+  }
+
   function land() {
     const current = world
     if (!current || store.get().phase !== 'arrival' || !current.outposts) return
+    // Fetch the galaxy while the player explores, ready for the warp that shows it.
+    if (store.get().planetIndex === GALAXY_LEG - 1) loadGalaxy().catch(() => {})
     scripted = true
     actions.setPhase(store, 'landing')
     pose = clonePose(current.start)
@@ -493,6 +552,7 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
         scripted = false
         speed = surfaceSpeed(current.spec.radius) * 0.5
         cameraUp.copy(pose.up)
+        removeGalaxy()
         actions.setPhase(store, 'surface')
       },
     })
@@ -632,28 +692,99 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
     const climb = { t: 0 }
     const origin = clonePose(pose)
     const { radius } = current.spec
+    const startCamera = camera.position.clone()
+    const startFov = camera.fov
+    const heading = new Vector3()
+    const chaseUp = new Vector3()
     gsap.to(climb, {
       t: 1,
       duration: LAUNCH_SECONDS,
       ease: 'power2.in',
       onUpdate: () => {
         const t = climb.t
+        // Climb up and away, turning from skimming the ground to pointing at the sky.
+        const pitch = MathUtils.smoothstep(t, 0, 0.7)
         shipPosition
           .copy(current.center)
           .addScaledVector(origin.up, radius + SURFACE.shipAltitude + t * radius * 1.6)
           .addScaledVector(origin.heading, t * radius * 0.8)
+        heading.copy(origin.heading).lerp(origin.up, pitch).normalize()
+        chaseUp.copy(origin.up).lerp(scratch.copy(origin.heading).negate(), pitch).normalize()
         ship.object.position.copy(shipPosition)
-        ship.object.up.copy(origin.up)
-        scratch
-          .copy(origin.heading)
-          .lerp(origin.up, Math.min(1, t * 1.4))
-          .normalize()
-        ship.object.lookAt(lookTarget.copy(shipPosition).sub(scratch))
-        // The camera holds back and watches the ship climb away.
-        camera.lookAt(shipPosition)
+        ship.object.up.copy(chaseUp)
+        ship.object.lookAt(lookTarget.copy(shipPosition).sub(heading))
+
+        // The camera chases: it falls in behind and above the ship and looks where
+        // it's going, so the planet drops out of view below before the jump to warp.
+        // Above, not straight behind: the engine trail would stream into the lens.
+        const follow = MathUtils.smoothstep(t, 0, 0.85)
+        cameraGoal
+          .copy(shipPosition)
+          .addScaledVector(heading, -radius * 0.5)
+          .addScaledVector(chaseUp, radius * 0.22)
+        camera.position.lerpVectors(startCamera, cameraGoal, follow)
+        camera.up.copy(chaseUp)
+        camera.lookAt(lookTarget.copy(shipPosition).addScaledVector(heading, radius * follow))
+        camera.fov = MathUtils.lerp(startFov, LAUNCH_FOV, t * t)
+        camera.updateProjectionMatrix()
       },
-      onComplete: () => beginWarp(store.get().planetIndex + 1),
+      onComplete: () => {
+        rememberForRejoin()
+        beginWarp(store.get().planetIndex + 1)
+        rejoinFrom()
+      },
     })
+  }
+
+  // ---------------------------------------------------------------- rejoin --
+  // Warp flight restarts at the lane's origin, so the camera and ship would jump.
+  // Instead they keep how they looked at the end of the climb and blend into
+  // warp flight over REJOIN_SECONDS; the starfield carries on unbroken too.
+  const rejoin = { t: 1 }
+  const rejoinCamera = new Quaternion()
+  const rejoinShipOffset = new Vector3()
+  const rejoinShipTurn = new Quaternion()
+  const warpQuaternion = new Quaternion()
+  const warpShipPosition = new Vector3()
+  const warpShipQuaternion = new Quaternion()
+  /** Added to the camera's z for the starfield, so stars don't jump when the lane restarts. */
+  let starShift = 0
+  let lastCameraZ = 0
+
+  function rememberForRejoin() {
+    camera.updateMatrixWorld()
+    rejoinCamera.copy(camera.quaternion)
+    // The ship as the camera sees it: an offset and a turn in the camera's own frame.
+    rejoinShipOffset
+      .copy(ship.object.position)
+      .sub(camera.position)
+      .applyQuaternion(scratchQuaternion.copy(camera.quaternion).invert())
+    rejoinShipTurn.copy(scratchQuaternion).multiply(ship.object.quaternion)
+    lastCameraZ = camera.position.z
+  }
+
+  function rejoinFrom() {
+    // Leave the planet already at cruise: no stall between the climb and the warp.
+    flight.speed = WARP.cruiseSpeed
+    flight.throttle = 1
+    throttleHold = 0
+    starShift += lastCameraZ - flight.z
+    rejoin.t = 0
+    gsap.to(rejoin, { t: 1, duration: REJOIN_SECONDS, ease: 'power2.inOut' })
+  }
+
+  /** Blends the warp camera and ship from how the climb left them. Call after warpCamera. */
+  function rejoinFrame() {
+    if (rejoin.t >= 1) return
+    const t = rejoin.t
+    warpQuaternion.copy(camera.quaternion)
+    warpShipPosition.copy(ship.object.position)
+    warpShipQuaternion.copy(ship.object.quaternion)
+    camera.quaternion.slerpQuaternions(rejoinCamera, warpQuaternion, t)
+    scratch.copy(rejoinShipOffset).applyQuaternion(camera.quaternion).add(camera.position)
+    ship.object.position.lerpVectors(scratch, warpShipPosition, t)
+    scratchQuaternion.copy(camera.quaternion).multiply(rejoinShipTurn)
+    ship.object.quaternion.slerpQuaternions(scratchQuaternion, warpShipQuaternion, t)
   }
 
   // ---------------------------------------------------------------- finale --
@@ -740,7 +871,7 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
               aimX: input.target.x,
               aimY: input.target.y,
               boost: boosting,
-              throttle: phaseTime < 0.4 ? 0 : 1,
+              throttle: phaseTime < throttleHold ? 0 : 1,
             },
             dt,
           )
@@ -750,6 +881,7 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
           if (!current && flight.z <= FINALE_Z + 70) beginFinale()
         }
         warpCamera(dt, boosting)
+        rejoinFrame()
         break
       }
       case 'arrival':
@@ -770,15 +902,74 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
     }
 
     ship.update(time)
-    starfield.update(time, camera.position.z)
+    shipLights.update(
+      dt,
+      glints,
+      gatherGlints(state.phase, current),
+      planetGlow(state.phase, current),
+    )
+    starfield.update(time, camera.position.z + starShift)
     stardust?.update(time)
     golden?.update(time)
+    updateGalaxy(time)
     current?.orbs.dust.update(time)
     current?.planet.update(time, dt)
     current?.outposts?.update(time, state.dockedId, state.scanned)
     finale?.update(time)
     updateOverlays(current)
     renderer.render(scene, camera)
+  }
+
+  // ------------------------------------------------------ hull reflections --
+  /** Reused every frame: the crystals near enough to light the hull. */
+  const glints: GlintSource[] = Array.from({ length: 16 }, () => ({ x: 0, y: 0, z: 0, color: '' }))
+  const bounce: Bounce = { toward: new Vector3(), color: '', strength: 0 }
+  const orbPosition = new Vector3()
+
+  function gatherGlints(phase: string, current: World | undefined) {
+    let count = 0
+    const add = (x: number, y: number, z: number, color: string) => {
+      const glint = glints[count]
+      if (!glint) return
+      Object.assign(glint, { x, y, z, color })
+      count++
+    }
+    if (phase === 'warp') {
+      const z = shipZ()
+      for (let i = nextMote; i < lane.length; i++) {
+        const mote = lane[i]!
+        if (z - mote.z > 12) break
+        if (!caught.has(i)) add(mote.x, mote.y, mote.z, MOTE_COLORS[i % MOTE_COLORS.length]!)
+      }
+    } else if (current && phase === 'surface') {
+      const { directions, caught: taken } = current.orbs
+      const height = current.spec.radius + SURFACE.orbs.altitude
+      for (const [i, direction] of directions.entries()) {
+        // Only the few near the ship are worth measuring properly.
+        if (taken.has(i) || angularDistance(pose.up, direction) > 0.9) continue
+        orbPosition.copy(current.center).addScaledVector(direction, height)
+        add(orbPosition.x, orbPosition.y, orbPosition.z, MOTE_COLORS[i % MOTE_COLORS.length]!)
+      }
+    }
+    return count
+  }
+
+  /** A planet close by washes the side of the hull that faces it in its glow. */
+  function planetGlow(phase: string, current: World | undefined): Bounce | null {
+    if (!current || phase === 'finale') return null
+    bounce.color = current.spec.surface.atmosphere
+    if (phase === 'surface' || phase === 'landing') {
+      // Down on the surface, the glow comes up from the ground.
+      bounce.toward.copy(current.center).sub(ship.object.position).normalize()
+      bounce.strength = 1
+      return bounce
+    }
+    bounce.toward.copy(current.center).sub(ship.object.position)
+    const gap = bounce.toward.length() - current.spec.radius
+    bounce.toward.normalize()
+    // Builds as the planet looms, from a few hundred units out.
+    bounce.strength = MathUtils.clamp(1 - gap / 260, 0, 1) ** 2
+    return bounce
   }
 
   const resizeObserver = new ResizeObserver(([entry]) => {
@@ -803,15 +994,18 @@ export function createVoyage({ canvas, store, anchors }: VoyageOptions): Voyage 
       loop.dispose()
       resizeObserver.disconnect()
       input.dispose()
-      gsap.killTweensOf([flight, transition])
+      gsap.killTweensOf([flight, transition, rejoin])
       world?.dispose()
       stardust?.dispose()
       golden?.dispose()
+      galaxy?.dispose()
       starfield.dispose()
       ship.dispose()
+      shipLights.dispose()
       finale?.dispose()
       kit?.dispose()
       environment?.dispose()
+      shipEnvironment?.dispose()
       renderer.dispose()
     },
   }

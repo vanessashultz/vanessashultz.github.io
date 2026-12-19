@@ -23,7 +23,7 @@ export function IntroScreen({ onPlay, onSkip }: IntroScreenProps) {
       <div aria-hidden className="pointer-events-none absolute inset-0 animate-twinkle starfield" />
 
       <header className="relative flex items-center justify-between px-6 py-5 sm:px-10">
-        <p className="font-display text-xl tracking-wider">{profile.shortName}</p>
+        <p className="font-display text-xl tracking-wider uppercase">{profile.shortName}</p>
         <button
           type="button"
           onClick={onSkip}

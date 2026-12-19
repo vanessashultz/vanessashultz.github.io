@@ -66,7 +66,7 @@ export function Hero() {
         </p>
         <h1
           data-hero-name
-          className="mt-6 font-display text-[clamp(3.25rem,11vw,10rem)] leading-[0.95] tracking-wide text-balance"
+          className="mt-6 font-display text-[clamp(2.25rem,7vw,6rem)] leading-[1.05] tracking-[0.06em] text-balance uppercase"
         >
           {profile.name}
         </h1>

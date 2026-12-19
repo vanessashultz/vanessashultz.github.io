@@ -105,7 +105,7 @@ export default function GameView({ onExit }: GameViewProps) {
         Skip to portfolio
         <ArrowUpRightIcon className="transition-transform duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
       </button>
-      <p className="absolute top-5 left-6 z-30 font-display text-xl tracking-wider">
+      <p className="absolute top-5 left-6 z-30 font-display text-xl tracking-wider uppercase">
         {profile.shortName}
       </p>
 

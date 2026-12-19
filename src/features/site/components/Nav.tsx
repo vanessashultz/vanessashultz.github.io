@@ -34,7 +34,7 @@ export function Nav({ onPlay }: { onPlay?: () => void }) {
       aria-label="Primary"
       className="fixed inset-x-0 top-4 z-50 mx-auto flex w-fit items-center gap-1 rounded-full p-1.5 glass [--glass-blur:8px]"
     >
-      <a href="#top" className="px-4 font-display text-lg tracking-wider">
+      <a href="#top" className="px-4 font-display text-lg tracking-wider uppercase">
         {profile.shortName}
       </a>
       <ul className="hidden items-center sm:flex">

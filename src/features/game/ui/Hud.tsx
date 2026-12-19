@@ -4,6 +4,7 @@ import { planets } from '../planets'
 import { isSurveyed, type GameStore } from '../store'
 import type { AnchorRegistry } from './anchors'
 import { ComboMeter } from './ComboMeter'
+import { ControlsGuide } from './ControlsGuide'
 import { GoldenCallout } from './GoldenCallout'
 import { useBankedScore } from './useBankedScore'
 
@@ -26,29 +27,6 @@ function Score({ store }: { store: GameStore }) {
       aria-label={`Score ${value}`}
     >
       {numberFormat.format(value)}
-    </p>
-  )
-}
-
-function Hint({ store }: { store: GameStore }) {
-  const phase = useStore(store, (s) => s.phase)
-  const planetIndex = useStore(store, (s) => s.planetIndex)
-  const scannedCount = useStore(store, (s) => s.scanned.length)
-  if (planetIndex !== 0) return null
-
-  const copy =
-    phase === 'warp'
-      ? 'Steer into the stardust · catch them in a row for a combo · '
-      : phase === 'surface' && scannedCount === 0
-        ? 'Steer left and right · grab the stardust on the way · fly into a glowing ring to bring its outpost online for +100 · '
-        : null
-  if (!copy) return null
-
-  return (
-    <p className="pointer-events-none animate-rise rounded-full bg-ink/60 px-4 py-2 text-center text-sm text-fg-muted">
-      {copy}
-      <span className="pointer-coarse:hidden">hold click or space to boost</span>
-      <span className="hidden pointer-coarse:inline">hold Boost to speed up</span>
     </p>
   )
 }
@@ -80,13 +58,7 @@ export function Hud({
       <Score store={store} />
       <ComboMeter store={store} />
       <GoldenCallout store={store} />
-
-      {phase === 'launch' && (
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 z-20 animate-[warp-flash_1.9s_ease-in_both] bg-[radial-gradient(circle,#fff_0%,#ffd6ec_30%,#b84dff55_60%,transparent_80%)]"
-        />
-      )}
+      <ControlsGuide store={store} />
 
       <div
         ref={anchors.compassRef}
@@ -96,15 +68,16 @@ export function Hud({
       >
         <div
           style={{ '--accent': planet?.accent ?? '#fff' } as CSSProperties}
-          className="grid size-12 rotate-(--bearing) place-items-center rounded-full border border-white/10 bg-ink/40 backdrop-blur-sm transition-transform duration-150"
+          className="grid size-14 rotate-(--bearing) place-items-center rounded-full border border-(--accent)/50 bg-ink/50 shadow-[0_0_24px_var(--accent)] backdrop-blur-sm transition-transform duration-150"
         >
-          <span className="block size-0 -translate-y-2 border-x-[7px] border-b-[14px] border-x-transparent border-b-(--accent) drop-shadow-[0_0_6px_var(--accent)]" />
+          <span className="block size-0 -translate-y-2.5 border-x-[9px] border-b-[18px] border-x-transparent border-b-(--accent) drop-shadow-[0_0_8px_var(--accent)]" />
         </div>
+        <p className="mt-2 text-center font-mono text-[0.6rem] tracking-[0.25em] text-fg uppercase [text-shadow:0_0_12px_var(--color-ink)]">
+          Next outpost
+        </p>
       </div>
 
       <div className="absolute inset-x-0 bottom-6 z-10 flex flex-col items-center gap-3 px-4">
-        <Hint store={store} />
-
         {onSurface && !reading && (
           <button
             type="button"

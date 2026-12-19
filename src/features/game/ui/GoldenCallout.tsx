@@ -18,9 +18,7 @@ export function GoldenCallout({ store }: { store: GameStore }) {
         <span className="font-mono text-xs tracking-[0.3em] text-amber-300 uppercase">
           Golden orb · +{POINTS.golden}
         </span>
-        <span className="mt-1 block text-sm text-fg-muted">
-          Steer close; boost to reel it in.
-        </span>
+        <span className="mt-1 block text-sm text-fg-muted">Steer close; boost to reel it in.</span>
       </p>
     )
   }

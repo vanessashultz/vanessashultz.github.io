@@ -50,6 +50,19 @@ export interface Outpost {
 
 export type SurfaceKind = 'ocean' | 'ice' | 'city' | 'aurora' | 'crystal'
 
+export interface PlanetTextures {
+  /** Loads `/textures/planets/<name>-surface.webp`, and `-clouds`/`-lights` when asked for. */
+  name: string
+  /** How fast the surface itself flows: gas worlds swirl, solid ground stays 0. */
+  gas: number
+  /** A glow over the whole world, the way the source lit itself. */
+  tint?: string
+  /** A cloud or haze layer drifting over the surface. */
+  clouds?: { wind: number; tint: string; opacity: number }
+  /** Night-side lights, in `glow`'s colour. */
+  lights?: boolean
+}
+
 export interface PlanetSpec {
   id: string
   /** Shown above the planet on arrival. */
@@ -66,6 +79,11 @@ export interface PlanetSpec {
     atmosphere: string
     /** Night-side lights, glowing veins or aurora, depending on `kind`. */
     glow: string
+    /**
+     * Painted maps baked by `scripts/blender/planets/bake.py`; they replace the
+     * procedural surface; `colors[1]` shows while they load.
+     */
+    textures?: PlanetTextures
   }
   rings?: { inner: number; outer: number; color: string; tilt: number }
   moons: readonly { size: number; distance: number; color: string; speed: number }[]
@@ -140,6 +158,8 @@ export const planets: readonly PlanetSpec[] = [
       colors: ['#0b4a5e', '#3fbfa4', '#e8d9b0'],
       atmosphere: '#5fe8e0',
       glow: '#ffffff',
+      // "Alkmini" by Digital3dWorld (CC BY 4.0)
+      textures: { name: 'alkmini', gas: 0, clouds: { wind: 0.6, tint: '#ffffff', opacity: 0.85 } },
     },
     moons: [{ size: 1.1, distance: 20.0, color: '#c9c2e6', speed: 0.05 }],
     outposts: profile.story.map(storyOutpost),
@@ -156,6 +176,12 @@ export const planets: readonly PlanetSpec[] = [
       colors: ['#4b3f8f', '#9d8ee8', '#eef0ff'],
       atmosphere: '#b8a4ff',
       glow: '#8ff5ff',
+      // "Gas Giant (Blue)" by Michael D. Theodore H. (CC BY 4.0)
+      textures: {
+        name: 'gas-giant',
+        gas: 1,
+        clouds: { wind: 0.5, tint: '#ffffff', opacity: 0.35 },
+      },
     },
     rings: { inner: 1.45, outer: 2.1, color: '#d8ccff', tilt: 0.42 },
     moons: [],
@@ -181,6 +207,13 @@ export const planets: readonly PlanetSpec[] = [
       colors: ['#070c1f', '#142449', '#3b5490'],
       atmosphere: '#8f7dff',
       glow: '#ffd28a',
+      // "Alien Planet" by dnslv (CC BY 4.0)
+      textures: {
+        name: 'alien',
+        gas: 0,
+        lights: true,
+        clouds: { wind: 0.5, tint: '#ffffff', opacity: 0.8 },
+      },
     },
     moons: [
       { size: 0.8, distance: 21.0, color: '#c8d4f0', speed: 0.08 },
@@ -200,6 +233,13 @@ export const planets: readonly PlanetSpec[] = [
       colors: ['#1d0b3a', '#5a2a9a', '#c58cff'],
       atmosphere: '#c26bff',
       glow: '#5ff5c8',
+      // "Purple Planet" by Yo.Ri (CC BY 4.0)
+      textures: {
+        name: 'purple',
+        gas: 0.8,
+        tint: '#4024ff',
+        clouds: { wind: 1, tint: '#ff94ff', opacity: 1 },
+      },
     },
     rings: { inner: 1.6, outer: 2.6, color: '#f0b8ff', tilt: -0.3 },
     moons: [{ size: 0.65, distance: 24.0, color: '#7fe8d8', speed: 0.06 }],

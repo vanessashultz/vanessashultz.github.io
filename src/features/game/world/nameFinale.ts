@@ -11,8 +11,8 @@ import { STAR_WHITE } from './starfield'
 
 const CANVAS_WIDTH = 1024
 const CANVAS_HEIGHT = 200
-const SAMPLE_STEP = 5
-const MAX_STARS = 1400
+const SAMPLE_STEP = 2
+const MAX_STARS = 5200
 /** Width of the formed name in world units; the camera frames it from `createVoyage`. */
 export const NAME_WORLD_WIDTH = 30
 
@@ -28,7 +28,11 @@ function sampleText(text: string, font: string): { x: number; y: number }[] {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.font = font
-  ctx.fillText(text, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2, CANVAS_WIDTH * 0.96)
+  // Shrink a wide face to fit rather than letting fillText squash it.
+  const fit = (CANVAS_WIDTH * 0.96) / ctx.measureText(text).width
+  if (fit < 1)
+    ctx.font = font.replace(/(\d+)px/, (_, px: string) => `${Math.floor(Number(px) * fit)}px`)
+  ctx.fillText(text, CANVAS_WIDTH / 2, CANVAS_HEIGHT / 2)
 
   const { data } = ctx.getImageData(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT)
   const points: { x: number; y: number }[] = []
@@ -56,7 +60,8 @@ export type NameFinale = Awaited<ReturnType<typeof createNameFinale>>
  * at random positions and morph to their letter positions with one GSAP tween.
  */
 export async function createNameFinale(name: string) {
-  const font = '400 120px Gerhaus, sans-serif'
+  // The site's display face, so the finale matches the logo and hero.
+  const font = '400 120px Michroma, sans-serif'
   await document.fonts.load(font).catch(() => undefined)
 
   const samples = thin(sampleText(name.toUpperCase(), font), MAX_STARS)
@@ -69,14 +74,14 @@ export async function createNameFinale(name: string) {
   const to = new Float32Array(count * 3)
   samples.forEach(({ x, y }, i) => {
     // Jitter off the sampling grid so the letters read as stars, not an LED panel.
-    const jitter = () => (random() - 0.5) * SAMPLE_STEP * 0.35 * scale
+    const jitter = () => (random() - 0.5) * SAMPLE_STEP * 0.3 * scale
     to.set([x * scale + jitter(), y * scale + jitter(), (random() - 0.5) * 0.6], i * 3)
     const angle = random() * Math.PI * 2
     const radius = 14 + random() * 30
     from.set([Math.cos(angle) * radius, Math.sin(angle) * radius, -random() * 40], i * 3)
     writeColor(data.colors, i, STAR_WHITE)
-    // Keep the letters star-like, with a restrained soft halo.
-    data.sizes[i] = 2.6 + random() * 1.8
+    // Many small stars, so the letters read as solid light rather than dots.
+    data.sizes[i] = 1.5 + random() * random() * 2
     data.phases[i] = random() * Math.PI * 2
   })
   data.positions.set(from)

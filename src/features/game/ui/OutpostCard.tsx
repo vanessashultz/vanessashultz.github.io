@@ -231,7 +231,9 @@ function CardBack() {
       className="absolute inset-0 grid [transform:rotateY(180deg)] place-items-center overflow-hidden rounded-[0.6rem] border-[1.5px] border-(--accent) bg-[radial-gradient(circle_at_50%_40%,#2a1240,#0b0912_70%)] backface-hidden"
     >
       <div className="absolute inset-3 rounded-[0.35rem] border border-white/10 bg-[repeating-linear-gradient(45deg,rgb(255_255_255/0.03)_0_2px,transparent_2px_12px)]" />
-      <p className="relative font-display text-4xl tracking-widest">{profile.shortName}</p>
+      <p className="relative font-display text-4xl tracking-widest uppercase">
+        {profile.shortName}
+      </p>
     </div>
   )
 }

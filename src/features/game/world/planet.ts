@@ -7,10 +7,14 @@ import {
   Mesh,
   RingGeometry,
   ShaderMaterial,
+  RepeatWrapping,
   SphereGeometry,
+  SRGBColorSpace,
+  TextureLoader,
   Vector3,
   type Material,
   type BufferGeometry,
+  type Texture,
 } from 'three'
 import type { PlanetSpec, SurfaceKind } from '../planets'
 import { NOISE_GLSL } from './noise.glsl'
@@ -24,6 +28,10 @@ const ATMOSPHERE_SCALE = 1.28
 
 const color = (value: string) => new Color(value)
 
+const TEXTURE_DIR = '/textures/planets/'
+/** Every moon wears the same map, tinted by its colour. */
+const MOON_MAP = `${TEXTURE_DIR}moon-surface.webp`
+
 const KIND_DEFINES: Record<SurfaceKind, string> = {
   ocean: 'KIND_OCEAN',
   ice: 'KIND_ICE',
@@ -36,8 +44,10 @@ const surfaceVertex = /* glsl */ `
 varying vec3 vDirection;
 varying vec3 vNormalWorld;
 varying vec3 vWorld;
+varying vec2 vUv;
 
 void main() {
+  vUv = uv;
   vDirection = normalize(position);
   vNormalWorld = normalize(mat3(modelMatrix) * normal);
   vec4 world = modelMatrix * vec4(position, 1.0);
@@ -59,9 +69,44 @@ uniform float uTime;
 varying vec3 vDirection;
 varying vec3 vNormalWorld;
 varying vec3 vWorld;
+varying vec2 vUv;
 
 ${NOISE_GLSL}
 ${CONTINENT_GLSL}
+
+#ifdef TEXTURED
+uniform sampler2D uMap;
+uniform sampler2D uClouds;
+uniform sampler2D uLights;
+uniform vec3 uTint;
+uniform vec3 uCloudTint;
+uniform float uCloudOpacity;
+uniform float uGas;
+uniform float uWind;
+/** 0 until the maps arrive: the planet shows a flat colour meanwhile. */
+uniform float uReady;
+
+/** Seconds each flow phase lasts before it cross-fades into the other. */
+const float FLOW_CYCLE = 6.0;
+
+/**
+ * Gas in motion: the layer spins slowly, its bands run at different speeds by
+ * latitude, and it eddies around a fixed swirl field. The banding and eddies
+ * come from two phases that cross-fade, so the shear never smears the map.
+ */
+vec4 flowing(sampler2D map, vec2 uv, vec3 n, float speed) {
+  float latitude = uv.y * 2.0 - 1.0;
+  vec2 swirl = vec2(snoise(n * 1.6), snoise(n * 1.6 + 17.0));
+  // u spans twice the angle v does, so halve sideways motion to keep eddies round.
+  vec2 flow = vec2((1.0 - latitude * latitude) * 0.5 + swirl.x * 0.25, swirl.y * 0.2) * speed;
+  float phase = fract(uTime / FLOW_CYCLE);
+  float other = fract(phase + 0.5);
+  vec2 spin = vec2(uTime * speed * 0.004, 0.0);
+  vec4 a = texture2D(map, uv + spin - flow * phase * 0.05);
+  vec4 b = texture2D(map, uv + spin - flow * other * 0.05);
+  return mix(a, b, abs(1.0 - 2.0 * phase));
+}
+#endif
 
 void main() {
   vec3 n = normalize(vDirection);
@@ -73,7 +118,22 @@ void main() {
   vec3 color;
   vec3 emit = vec3(0.0);
 
-#if defined(KIND_OCEAN) || defined(KIND_CITY)
+#if defined(TEXTURED)
+  vec4 ground = uGas > 0.0 ? flowing(uMap, vUv, n, uGas) : texture2D(uMap, vUv);
+  color = mix(uMid, ground.rgb, uReady);
+  emit += uTint * 0.35 * uReady;
+  #ifdef HAS_CLOUDS
+    vec4 cloud = flowing(uClouds, vUv, n, uWind);
+    float cover = cloud.a * uCloudOpacity * uReady;
+    color = mix(color, cloud.rgb * uCloudTint, cover);
+    emit += uCloudTint * cover * 0.12;
+  #endif
+  #ifdef HAS_LIGHTS
+    // City lights come out after dark and twinkle a little.
+    float twinkle = 0.85 + 0.15 * sin(uTime * 2.3 + snoise(n * 40.0) * 6.0);
+    emit += uGlow * texture2D(uLights, vUv).r * (1.0 - day) * twinkle * 2.0 * uReady;
+  #endif
+#elif defined(KIND_OCEAN) || defined(KIND_CITY)
   float height = continent(n) + snoise(n * 4.0) * 0.06;
   float land = smoothstep(SEA_LEVEL, SEA_LEVEL + 0.03, height);
   vec3 sea = mix(uLow, uLow * 1.9, smoothstep(-0.6, SEA_LEVEL, height));
@@ -197,15 +257,22 @@ void main() {
 const moonFragment = /* glsl */ `
 uniform vec3 uColor;
 uniform vec3 uSun;
-varying vec3 vDirection;
+uniform vec3 uCenter;
+uniform vec3 uGlow;
+uniform sampler2D uMap;
 varying vec3 vNormalWorld;
 varying vec3 vWorld;
-${NOISE_GLSL}
+varying vec2 vUv;
 void main() {
-  vec3 n = normalize(vDirection);
-  float craters = fbm(n * 4.0) * 0.5 + 0.5;
-  float light = 0.12 + 0.95 * max(dot(normalize(vNormalWorld), uSun), 0.0);
-  gl_FragColor = vec4(uColor * (0.65 + craters * 0.5) * light, 1.0);
+  vec3 n = normalize(vNormalWorld);
+  // Sunlight wraps a little past the terminator, and the night side never goes black.
+  float sun = clamp(dot(n, uSun) * 0.8 + 0.2, 0.0, 1.0);
+  vec3 surface = texture2D(uMap, vUv).rgb * 1.4;
+  vec3 lit = uColor * surface * (0.34 + 0.9 * sun);
+  // Planetshine: the side facing the planet catches its glow.
+  float facing = max(dot(n, normalize(uCenter - vWorld)), 0.0);
+  lit += uGlow * surface * facing * 0.45;
+  gl_FragColor = vec4(lit, 1.0);
 }
 `
 
@@ -227,12 +294,42 @@ export function createPlanet(spec: PlanetSpec): Planet {
   group.add(surface)
   const geometries: BufferGeometry[] = []
   const materials: Material[] = []
+  const textures: Texture[] = []
+  const loader = new TextureLoader()
 
+  /** Loads a map; `onReady` runs once all maps requested before it have arrived. */
+  let pending = 0
+  const readyCallbacks: (() => void)[] = []
+  const load = (url: string) => {
+    pending++
+    const texture = loader.load(
+      url,
+      () => {
+        if (--pending === 0) for (const callback of readyCallbacks) callback()
+      },
+      undefined,
+      (error) => console.error('Planet texture failed to load', url, error),
+    )
+    texture.colorSpace = SRGBColorSpace
+    texture.wrapS = RepeatWrapping
+    texture.anisotropy = 4
+    textures.push(texture)
+    return texture
+  }
+
+  const painted = look.textures
+  const defines: Record<string, string> = painted
+    ? {
+        TEXTURED: '',
+        ...(painted.clouds && { HAS_CLOUDS: '' }),
+        ...(painted.lights && { HAS_LIGHTS: '' }),
+      }
+    : { [KIND_DEFINES[look.kind]]: '' }
   const sphere = new SphereGeometry(radius, 128, 96)
   const surfaceMaterial = new ShaderMaterial({
     vertexShader: surfaceVertex,
     fragmentShader: surfaceFragment,
-    defines: { [KIND_DEFINES[look.kind]]: '' },
+    defines,
     uniforms: {
       uLow: { value: color(look.colors[0]) },
       uMid: { value: color(look.colors[1]) },
@@ -241,8 +338,26 @@ export function createPlanet(spec: PlanetSpec): Planet {
       uGlow: { value: color(look.glow) },
       uSun: { value: SUN_DIRECTION },
       uTime: { value: 0 },
+      ...(painted && {
+        uMap: { value: load(`${TEXTURE_DIR}${painted.name}-surface.webp`) },
+        uClouds: {
+          value: painted.clouds ? load(`${TEXTURE_DIR}${painted.name}-clouds.webp`) : null,
+        },
+        uLights: {
+          value: painted.lights ? load(`${TEXTURE_DIR}${painted.name}-lights.webp`) : null,
+        },
+        uTint: { value: color(painted.tint ?? '#000000') },
+        uCloudTint: { value: color(painted.clouds?.tint ?? '#ffffff') },
+        uCloudOpacity: { value: painted.clouds?.opacity ?? 0 },
+        uGas: { value: painted.gas },
+        uWind: { value: painted.clouds?.wind ?? 0 },
+        uReady: { value: 0 },
+      }),
     },
   })
+  /** Eased toward by `uReady` so the maps fade in rather than pop. */
+  let ready = 0
+  if (painted) readyCallbacks.push(() => (ready = 1))
   geometries.push(sphere)
   materials.push(surfaceMaterial)
   surface.add(new Mesh(sphere, surfaceMaterial))
@@ -294,12 +409,19 @@ export function createPlanet(spec: PlanetSpec): Planet {
     group.add(mesh)
   }
 
+  const moonMap = spec.moons.length > 0 ? load(MOON_MAP) : null
   const moons = spec.moons.map((moon, i) => {
     const geometry = new SphereGeometry(moon.size, 32, 24)
     const material = new ShaderMaterial({
       vertexShader: surfaceVertex,
       fragmentShader: moonFragment,
-      uniforms: { uColor: { value: color(moon.color) }, uSun: { value: SUN_DIRECTION } },
+      uniforms: {
+        uColor: { value: color(moon.color) },
+        uSun: { value: SUN_DIRECTION },
+        uCenter: { value: center },
+        uGlow: { value: color(look.atmosphere) },
+        uMap: { value: moonMap },
+      },
     })
     geometries.push(geometry)
     materials.push(material)
@@ -314,6 +436,10 @@ export function createPlanet(spec: PlanetSpec): Planet {
     surface,
     update(time, dt) {
       surfaceMaterial.uniforms.uTime!.value = time
+      if (painted) {
+        const shown = surfaceMaterial.uniforms.uReady!
+        shown.value += (ready - shown.value) * (1 - Math.exp(-5 * dt))
+      }
       group.getWorldPosition(center)
       for (const moon of moons) {
         moon.angle += moon.speed * dt
@@ -327,6 +453,7 @@ export function createPlanet(spec: PlanetSpec): Planet {
     dispose() {
       for (const geometry of geometries) geometry.dispose()
       for (const material of materials) material.dispose()
+      for (const texture of textures) texture.dispose()
     },
   }
 }

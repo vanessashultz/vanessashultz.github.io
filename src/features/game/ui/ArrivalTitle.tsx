@@ -21,7 +21,7 @@ export function ArrivalTitle({ store, onLand }: { store: GameStore; onLand: () =
       </p>
       <h2
         role="status"
-        className="animate-rise text-5xl font-semibold tracking-tight text-balance [animation-delay:120ms] sm:text-7xl"
+        className="animate-rise font-display text-4xl tracking-[0.08em] text-balance uppercase [animation-delay:120ms] sm:text-6xl"
       >
         {planet.name}
       </h2>
